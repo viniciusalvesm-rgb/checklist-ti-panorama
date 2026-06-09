@@ -1246,25 +1246,25 @@ const NOTIFY_EMAIL = 'vinicius.alves@usinapanorama.com.br';
  * @param {object} data - Dados do checklist
  */
 async function sendEmailNotification(subject, data) {
-  try {
-    // Descomente o bloco abaixo quando tiver as chaves configuradas:
-    /*
-    await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, {
-      to_email: NOTIFY_EMAIL,
-      subject: subject,
-      checklist_nome: data.checklist || 'N/A',
-      responsavel: data.responsavel || 'N/A',
-      setor: data.setor || 'N/A',
-      data_hora: data.dataHora || new Date().toLocaleString('pt-BR'),
-      resumo: data.resumo || 'Sem detalhes',
-      status: data.status || 'Finalizado'
-    });
-    */
-    console.log('[EmailJS] E-mail simulado enviado para:', NOTIFY_EMAIL, '| Dados:', data);
-    addAuditLog('Sistema', 'Notificação', `E-mail enviado: ${subject}`);
-  } catch(err) {
-    console.error('[EmailJS] Erro ao enviar:', err);
-  }
+    try {
+        const templateParams = {
+            tecnico: data.responsavel || 'Técnico da Usina',
+            tipo_checklist: data.checklist || 'Inspeção de TI',
+            data_hora: data.dataHora || new Date().toLocaleString('pt-BR'),
+            resumo_dados: data.resumo || 'Sem detalhes informados'
+        };
+
+        const response = await emailjs.send(
+            EMAILJS_CONFIG.SERVICE_ID,
+            EMAILJS_CONFIG.TEMPLATE_ID,
+            templateParams
+        );
+        console.log('[EmailJS] E-mail enviado com sucesso!', response.status, response.text);
+        return true;
+    } catch (err) {
+        console.error('[EmailJS] Erro real ao enviar:', err);
+        return false;
+    }
 }
 
 // ============================================================
