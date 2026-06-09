@@ -1,0 +1,2719 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panorama TI - Sistema de Checklists</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+<style>
+  :root {
+    --sidebar-bg: #1e2533;
+    --sidebar-hover: #2a3347;
+    --sidebar-active: #0d6efd;
+    --header-bg: #f4f6f9;
+    --accent-green: #2e7d32;
+    --accent-blue: #0d6efd;
+    --card-bg: #ffffff;
+    --border: #dee2e6;
+    --text-main: #212529;
+    --text-muted: #6c757d;
+    --danger: #dc3545;
+    --success: #198754;
+    --warning: #ffc107;
+    --info: #0dcaf0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: var(--text-main); }
+  
+  /* SIDEBAR */
+  #sidebar {
+    position: fixed; left: 0; top: 0; height: 100vh; width: 260px;
+    background: var(--sidebar-bg); color: #c9d1d9;
+    transition: width 0.3s ease; overflow: hidden; z-index: 1000;
+    display: flex; flex-direction: column;
+  }
+  #sidebar.collapsed { width: 60px; }
+  #sidebar .logo-area {
+    padding: 16px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid #2d3748; min-height: 70px;
+  }
+  #sidebar .logo-area img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+  #sidebar .logo-area .logo-text { overflow: hidden; white-space: nowrap; }
+  #sidebar .logo-area .logo-text .brand { font-weight: 700; font-size: 13px; color: #fff; }
+  #sidebar .logo-area .logo-text .sub { font-size: 11px; color: #8892a4; }
+  .nav-section-title {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: #4a5568; padding: 12px 16px 4px; font-weight: 600;
+    overflow: hidden; white-space: nowrap;
+  }
+  #sidebar.collapsed .nav-section-title { opacity: 0; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    cursor: pointer; transition: all 0.2s; border-radius: 0; color: #9aa5b4;
+    font-size: 13.5px; white-space: nowrap; overflow: hidden;
+    position: relative;
+  }
+  .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+  .nav-item.active { background: var(--accent-blue); color: #fff; }
+  .nav-item i { width: 20px; text-align: center; flex-shrink: 0; font-size: 14px; }
+  .nav-item .nav-label { overflow: hidden; }
+  .nav-item .badge {
+    margin-left: auto; background: var(--danger); color: #fff;
+    font-size: 10px; padding: 1px 6px; border-radius: 10px;
+  }
+  #sidebar.collapsed .nav-label, #sidebar.collapsed .badge { opacity: 0; width: 0; }
+
+  /* HEADER */
+  #header {
+    position: fixed; top: 0; left: 260px; right: 0; height: 56px;
+    background: var(--header-bg); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 20px; gap: 12px;
+    z-index: 999; transition: left 0.3s ease;
+  }
+  #header.collapsed { left: 60px; }
+  #toggle-btn { background: none; border: none; cursor: pointer; color: #495057; font-size: 18px; }
+  #header .breadcrumb { font-size: 13px; color: var(--text-muted); flex: 1; }
+  #header .breadcrumb span { color: var(--text-main); font-weight: 500; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .header-btn {
+    background: none; border: none; cursor: pointer; color: #495057;
+    width: 36px; height: 36px; border-radius: 6px; display: flex;
+    align-items: center; justify-content: center; font-size: 16px;
+    position: relative; transition: background 0.2s;
+  }
+  .header-btn:hover { background: #e9ecef; }
+  .notif-dot {
+    position: absolute; top: 6px; right: 6px; width: 8px; height: 8px;
+    background: var(--danger); border-radius: 50%;
+  }
+  .user-chip {
+    display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
+    border-radius: 20px; background: #e9ecef; cursor: pointer;
+    font-size: 13px; font-weight: 500;
+  }
+  .user-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent-blue); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+
+  /* MAIN CONTENT */
+  #main {
+    margin-left: 260px; margin-top: 56px; padding: 24px;
+    transition: margin-left 0.3s ease; min-height: calc(100vh - 56px);
+  }
+  #main.collapsed { margin-left: 60px; }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card {
+    background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px; margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 15px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+  .card-title i { color: var(--accent-blue); }
+
+  /* STATS CARDS */
+  .stat-card {
+    background: var(--card-bg); border-radius: 8px; padding: 20px;
+    border: 1px solid var(--border); display: flex; align-items: center; gap: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .stat-icon {
+    width: 50px; height: 50px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .stat-value { font-size: 28px; font-weight: 700; line-height: 1; }
+  .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  /* BUTTONS */
+  .btn {
+    padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 500; display: inline-flex; align-items: center;
+    gap: 6px; transition: all 0.2s; text-decoration: none;
+  }
+  .btn-primary { background: var(--accent-blue); color: #fff; }
+  .btn-primary:hover { background: #0b5ed7; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { background: #157347; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { background: #bb2d3b; }
+  .btn-warning { background: var(--warning); color: #000; }
+  .btn-warning:hover { background: #ffca2c; }
+  .btn-secondary { background: #6c757d; color: #fff; }
+  .btn-secondary:hover { background: #5c636a; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+  .btn-outline:hover { background: #f8f9fa; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-green { background: var(--accent-green); color: #fff; }
+  .btn-green:hover { background: #1b5e20; }
+
+  /* FORMS */
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; color: var(--text-main); }
+  .form-control {
+    width: 100%; padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 6px; font-size: 13px; color: var(--text-main);
+    background: #fff; transition: border-color 0.2s;
+    outline: none;
+  }
+  .form-control:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(13,110,253,0.1); }
+  .form-select {
+    width: 100%; padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 6px; font-size: 13px; background: #fff; cursor: pointer; outline: none;
+  }
+  .form-check { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .form-check input { cursor: pointer; }
+  .form-check label { font-size: 13px; cursor: pointer; }
+
+  /* TABLES */
+  .table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .table th {
+    background: #f8f9fa; padding: 10px 12px; text-align: left;
+    font-weight: 600; font-size: 12px; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--text-muted);
+    border-bottom: 2px solid var(--border);
+  }
+  .table td { padding: 10px 12px; border-bottom: 1px solid #f1f3f5; vertical-align: middle; }
+  .table tr:hover td { background: #f8f9fa; }
+
+  /* BADGES */
+  .badge {
+    padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  }
+  .badge-success { background: #d1e7dd; color: #0a3622; }
+  .badge-danger { background: #f8d7da; color: #58151c; }
+  .badge-warning { background: #fff3cd; color: #664d03; }
+  .badge-info { background: #cff4fc; color: #055160; }
+  .badge-secondary { background: #e2e3e5; color: #41464b; }
+  .badge-primary { background: #cfe2ff; color: #084298; }
+
+  /* MODALS */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 2000; align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 10px; padding: 24px; width: 90%;
+    max-width: 600px; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal-lg { max-width: 900px; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .modal-close { background: none; border: none; cursor: pointer; font-size: 20px; color: var(--text-muted); }
+
+  /* ALERTS */
+  .alert {
+    padding: 12px 16px; border-radius: 6px; font-size: 13px;
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+  }
+  .alert-success { background: #d1e7dd; color: #0a3622; border: 1px solid #a3cfbb; }
+  .alert-danger { background: #f8d7da; color: #58151c; border: 1px solid #f1aeb5; }
+  .alert-warning { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; }
+  .alert-info { background: #cff4fc; color: #055160; border: 1px solid #9eeaf9; }
+
+  /* KANBAN */
+  .kanban-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .kanban-col { background: #f8f9fa; border-radius: 8px; padding: 12px; }
+  .kanban-col-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+  .kanban-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; margin-bottom: 10px; cursor: grab; font-size: 13px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .kanban-card:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.1); }
+  .kanban-card .card-meta { font-size: 11px; color: var(--text-muted); margin-top: 6px; display: flex; gap: 8px; }
+
+  /* CALENDAR */
+  .calendar { border-collapse: collapse; width: 100%; }
+  .calendar th { background: var(--accent-blue); color: #fff; padding: 10px; text-align: center; font-size: 13px; }
+  .calendar td { border: 1px solid var(--border); padding: 8px; vertical-align: top; height: 90px; width: calc(100%/7); font-size: 12px; }
+  .calendar .day-num { font-weight: 600; margin-bottom: 4px; font-size: 13px; }
+  .calendar .today .day-num { background: var(--accent-blue); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .calendar .event { background: #cfe2ff; color: #084298; padding: 2px 5px; border-radius: 3px; font-size: 10px; margin-bottom: 2px; cursor: pointer; }
+  .calendar .event.warning { background: #fff3cd; color: #664d03; }
+
+  /* OFFLINE QUEUE */
+  .offline-indicator {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
+    border-radius: 20px; font-size: 12px; font-weight: 600;
+  }
+  .offline-indicator.online { background: #d1e7dd; color: #0a3622; }
+  .offline-indicator.offline { background: #f8d7da; color: #58151c; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; }
+  .pulse.green { background: var(--success); animation: pulse 2s infinite; }
+  .pulse.red { background: var(--danger); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* TOAST */
+  #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: #333; color: #fff; padding: 12px 20px; border-radius: 8px;
+    font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    animation: slideIn 0.3s ease; max-width: 320px; display: flex; align-items: center; gap: 10px;
+  }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--danger); }
+  .toast.warning { background: #e6a700; }
+  @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+
+  /* LOGIN PAGE */
+  #login-page {
+    position: fixed; inset: 0; background: linear-gradient(135deg, #1e2533 0%, #2d3748 100%);
+    display: flex; align-items: center; justify-content: center; z-index: 10000;
+  }
+  .login-box {
+    background: #fff; border-radius: 12px; padding: 40px; width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .login-logo { text-align: center; margin-bottom: 28px; }
+  .login-logo .brand-name { font-size: 22px; font-weight: 800; color: #1e2533; }
+  .login-logo .brand-name span { color: var(--accent-green); }
+  .login-logo .dept { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+  /* GRID HELPERS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-size: 18px; font-weight: 700; color: var(--text-main);
+    margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-title i { color: var(--accent-blue); font-size: 16px; }
+
+  /* PROGRESS */
+  .progress { background: #e9ecef; border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 10px; transition: width 0.4s; }
+
+  /* FILE DROP */
+  .drop-zone {
+    border: 2px dashed var(--border); border-radius: 8px; padding: 40px;
+    text-align: center; cursor: pointer; transition: all 0.2s;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent-blue); background: #f0f5ff; }
+  .drop-zone i { font-size: 36px; color: var(--text-muted); margin-bottom: 12px; }
+
+  /* PERMISSION MATRIX */
+  .perm-table th, .perm-table td { padding: 8px 16px; text-align: center; font-size: 13px; }
+  .perm-table th:first-child, .perm-table td:first-child { text-align: left; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f1f3f5; }
+  ::-webkit-scrollbar-thumb { background: #c1c8d0; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9aa5b4; }
+
+  /* RESPONSIVE */
+  @media(max-width:768px) {
+    #sidebar { width: 60px; }
+    #header { left: 60px; }
+    #main { margin-left: 60px; }
+    .grid-2,.grid-3,.grid-4 { grid-template-columns: 1fr; }
+    .kanban-board { grid-template-columns: 1fr; }
+  }
+
+  /* TEMPLATE IDEA CARDS */
+  .template-card {
+    border: 1px solid var(--border); border-radius: 8px; padding: 16px;
+    background: #f8f9fa; cursor: pointer; transition: all 0.2s;
+  }
+  .template-card:hover { border-color: var(--accent-blue); background: #f0f5ff; transform: translateY(-2px); }
+  .template-card .tc-icon { font-size: 28px; color: var(--accent-blue); margin-bottom: 8px; }
+  .template-card .tc-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .template-card .tc-desc { font-size: 12px; color: var(--text-muted); }
+
+  /* DOCUMENT PREVIEW */
+  .doc-thumb {
+    width: 100%; aspect-ratio: 3/4; border: 1px solid var(--border);
+    border-radius: 6px; overflow: hidden; cursor: pointer;
+    background: #f8f9fa; display: flex; align-items: center; justify-content: center;
+  }
+  .doc-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .doc-thumb .doc-icon { font-size: 40px; color: var(--text-muted); }
+
+  /* CHECKLIST ITEM */
+  .checklist-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: #fff;
+  }
+  .checklist-item.checked { background: #f0fff4; border-color: #a3cfbb; }
+  .checklist-item.fail { background: #fff5f5; border-color: #f1aeb5; }
+
+  /* OFFLINE SYNC BAR */
+  #offline-bar {
+    position: fixed; top: 56px; left: 260px; right: 0; z-index: 900;
+    background: #fff3cd; border-bottom: 1px solid #ffe69c;
+    padding: 6px 20px; font-size: 12px; display: none; align-items: center; gap: 10px;
+  }
+  #offline-bar.show { display: flex; }
+  #offline-bar.collapsed-bar { left: 60px; }
+</style>
+</head>
+<body>
+
+<!-- ========== LOGIN PAGE ========== -->
+<div id="login-page">
+  <div class="login-box">
+    <div class="login-logo">
+      <div style="font-size:36px;font-weight:900;letter-spacing:-1px;">
+        <span style="color:#2e7d32;">USINA</span><br>
+        <span style="color:#1e2533;">PANORAMA S.A.</span>
+      </div>
+      <div class="dept">DEPARTAMENTO DE TI</div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid #eee;font-size:12px;color:#999;">Sistema de Checklists v2.0</div>
+    </div>
+    <div id="login-error" class="alert alert-danger" style="display:none"><i class="fas fa-exclamation-circle"></i><span></span></div>
+    <div class="form-group">
+      <label class="form-label">Usuário</label>
+      <input type="text" id="login-user" class="form-control" placeholder="Digite seu usuário" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Senha</label>
+      <div style="position:relative">
+        <input type="password" id="login-pass" class="form-control" placeholder="Digite sua senha" autocomplete="current-password" style="padding-right:40px">
+        <button onclick="togglePass()" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#888"><i class="fas fa-eye" id="eye-icon"></i></button>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="doLogin()">
+      <i class="fas fa-sign-in-alt"></i> Entrar
+    </button>
+    <div style="text-align:center;margin-top:16px;font-size:11px;color:#aaa">
+      Usina Panorama S.A. &copy; 2025 — TI Departamento
+    </div>
+  </div>
+</div>
+
+<!-- ========== OFFLINE BAR ========== -->
+<div id="offline-bar">
+  <i class="fas fa-wifi-slash" style="color:#856404"></i>
+  <span id="offline-bar-text">Modo offline ativo — <strong id="offline-count">0</strong> checklists na fila de sincronização</span>
+  <button class="btn btn-sm btn-warning" style="margin-left:auto" onclick="openPage('ti-remota')">
+    <i class="fas fa-sync"></i> Ver Fila
+  </button>
+</div>
+
+<!-- ========== SIDEBAR ========== -->
+<nav id="sidebar">
+  <div class="logo-area">
+    <div style="width:36px;height:36px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <span style="font-weight:900;font-size:10px;color:#2e7d32;line-height:1;text-align:center">UP<br><span style="color:#1e2533">TI</span></span>
+    </div>
+    <div class="logo-text">
+      <div class="brand">PANORAMA TI</div>
+      <div class="sub">Sistema de Checklists</div>
+    </div>
+  </div>
+
+  <div style="overflow-y:auto;flex:1">
+    <div class="nav-section-title">PRINCIPAL</div>
+    <div class="nav-item active" onclick="openPage('dashboard')" data-page="dashboard" data-module="dashboard">
+      <i class="fas fa-tachometer-alt"></i><span class="nav-label">Meu Painel</span>
+    </div>
+    <div class="nav-item" onclick="openPage('estatisticas')" data-page="estatisticas" data-module="estatisticas">
+      <i class="fas fa-chart-bar"></i><span class="nav-label">Estatísticas</span>
+    </div>
+    <div class="nav-item" onclick="openPage('planejamento')" data-page="planejamento" data-module="planejamento">
+      <i class="fas fa-calendar-alt"></i><span class="nav-label">Planejamento</span>
+    </div>
+
+    <div class="nav-section-title">CHECKLISTS</div>
+    <div class="nav-item" onclick="openPage('criar-checklist')" data-page="criar-checklist" data-module="criar-checklist">
+      <i class="fas fa-plus-circle"></i><span class="nav-label">Criar Checklists</span>
+    </div>
+    <div class="nav-item" onclick="openPage('formularios')" data-page="formularios" data-module="formularios">
+      <i class="fas fa-clipboard-list"></i><span class="nav-label">Formulários</span>
+    </div>
+    <div class="nav-item" onclick="openPage('checklist-escaneado')" data-page="checklist-escaneado" data-module="checklist-escaneado">
+      <i class="fas fa-file-scan"></i><span class="nav-label">Checklist Escaneado</span>
+    </div>
+    <div class="nav-item" onclick="openPage('ti-remota')" data-page="ti-remota" data-module="ti-remota" id="nav-ti-remota">
+      <i class="fas fa-wifi"></i><span class="nav-label">TI Remota (Offline)</span>
+      <span class="badge" id="offline-badge" style="display:none">0</span>
+    </div>
+
+    <div class="nav-section-title">GESTÃO</div>
+    <div class="nav-item" onclick="openPage('problemas')" data-page="problemas" data-module="problemas">
+      <i class="fas fa-exclamation-triangle"></i><span class="nav-label">Problemas</span>
+      <span class="badge" id="problemas-badge">0</span>
+    </div>
+    <div class="nav-item" onclick="openPage('lembretes')" data-page="lembretes" data-module="lembretes">
+      <i class="fas fa-bell"></i><span class="nav-label">Lembretes</span>
+    </div>
+    <div class="nav-item" onclick="openPage('projetos')" data-page="projetos" data-module="projetos">
+      <i class="fas fa-project-diagram"></i><span class="nav-label">Projetos (Kanban)</span>
+    </div>
+    <div class="nav-item" onclick="openPage('documentos')" data-page="documentos" data-module="documentos">
+      <i class="fas fa-folder-open"></i><span class="nav-label">Documentos</span>
+    </div>
+
+    <div class="nav-section-title" id="admin-section-title">ADMINISTRAÇÃO</div>
+    <div class="nav-item" onclick="openPage('usuarios')" data-page="usuarios" data-module="usuarios" id="nav-usuarios">
+      <i class="fas fa-users-cog"></i><span class="nav-label">Usuários</span>
+    </div>
+    <div class="nav-item" onclick="openPage('permissoes')" data-page="permissoes" data-module="permissoes" id="nav-permissoes">
+      <i class="fas fa-shield-alt"></i><span class="nav-label">Permissões</span>
+    </div>
+    <div class="nav-item" onclick="openPage('auditoria')" data-page="auditoria" data-module="auditoria" id="nav-auditoria">
+      <i class="fas fa-history"></i><span class="nav-label">Auditoria</span>
+    </div>
+  </div>
+
+  <div style="padding:12px 16px;border-top:1px solid #2d3748">
+    <div id="sidebar-user" style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div class="user-avatar" id="sidebar-avatar">A</div>
+      <div class="nav-label" style="overflow:hidden">
+        <div style="font-size:12px;color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="sidebar-name">Administrador</div>
+        <div style="font-size:10px;color:#8892a4" id="sidebar-role">Administrador</div>
+      </div>
+    </div>
+    <button class="btn btn-sm btn-outline" style="width:100%;justify-content:center;color:#9aa5b4;border-color:#2d3748" onclick="doLogout()">
+      <i class="fas fa-sign-out-alt"></i> <span class="nav-label">Sair</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ========== HEADER ========== -->
+<header id="header">
+  <button id="toggle-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+  <div class="breadcrumb"><i class="fas fa-home" style="color:#adb5bd"></i> / <span id="breadcrumb-text">Meu Painel</span></div>
+  <div class="header-actions">
+    <div id="online-status" class="offline-indicator online"><span class="pulse green"></span>Online</div>
+    <button class="header-btn" onclick="openPage('lembretes')" title="Lembretes">
+      <i class="fas fa-bell"></i>
+      <span class="notif-dot" id="bell-dot" style="display:none"></span>
+    </button>
+    <div class="user-chip" onclick="openPage('dashboard')">
+      <div class="user-avatar" id="header-avatar">A</div>
+      <span id="header-user-name">Administrador</span>
+    </div>
+  </div>
+</header>
+
+<!-- ========== MAIN CONTENT ========== -->
+<main id="main">
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page active">
+    <div class="section-title"><i class="fas fa-tachometer-alt"></i>Meu Painel</div>
+    <div id="dashboard-alert-area"></div>
+
+    <div class="grid-4" style="margin-bottom:20px" id="stat-cards">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f0fe"><i class="fas fa-clipboard-check" style="color:#1a73e8"></i></div>
+        <div><div class="stat-value" id="stat-total">0</div><div class="stat-label">Checklists Hoje</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fce8e6"><i class="fas fa-exclamation-triangle" style="color:#d93025"></i></div>
+        <div><div class="stat-value" id="stat-problemas">0</div><div class="stat-label">Problemas Abertos</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e6f4ea"><i class="fas fa-check-circle" style="color:#137333"></i></div>
+        <div><div class="stat-value" id="stat-concluidos">0</div><div class="stat-label">Concluídos este mês</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef7e0"><i class="fas fa-clock" style="color:#e37400"></i></div>
+        <div><div class="stat-value" id="stat-pendentes">0</div><div class="stat-label">Pendentes Offline</div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-bolt"></i>Atividades Recentes</div>
+          <button class="btn btn-sm btn-outline" onclick="openPage('formularios')"><i class="fas fa-plus"></i> Novo</button>
+        </div>
+        <div id="recent-activities">
+          <div style="text-align:center;padding:30px;color:#adb5bd">
+            <i class="fas fa-inbox" style="font-size:32px;margin-bottom:8px;display:block"></i>
+            Nenhuma atividade ainda
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-rocket"></i>Atalhos Rápidos</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button class="btn btn-primary" onclick="openPage('formularios')"><i class="fas fa-play"></i> Preencher Checklist</button>
+          <button class="btn btn-success" onclick="openPage('criar-checklist')"><i class="fas fa-plus"></i> Criar Modelo</button>
+          <button class="btn btn-warning" onclick="openPage('checklist-escaneado')"><i class="fas fa-camera"></i> Escanear Físico</button>
+          <button class="btn btn-secondary" onclick="openPage('ti-remota')"><i class="fas fa-wifi"></i> Modo Offline</button>
+          <button class="btn btn-outline" onclick="openPage('problemas')"><i class="fas fa-bug"></i> Ver Problemas</button>
+          <button class="btn btn-outline" onclick="openPage('documentos')"><i class="fas fa-folder"></i> Documentos</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="fas fa-lightbulb"></i>Templates de Formulários Disponíveis</div></div>
+      <div class="grid-3">
+        <div class="template-card" onclick="useTemplate('computadores')">
+          <div class="tc-icon"><i class="fas fa-desktop"></i></div>
+          <div class="tc-title">Checklist de Computadores dos Setores</div>
+          <div class="tc-desc">Tag do Ativo, Setor, Limpeza Física, Antivírus, Disco, Rede</div>
+        </div>
+        <div class="template-card" onclick="useTemplate('equipamentos')">
+          <div class="tc-icon"><i class="fas fa-server"></i></div>
+          <div class="tc-title">Equipamentos de TI na Usina</div>
+          <div class="tc-desc">Localização, Cabos, Temperatura, Ping, Integridade da Carcaça</div>
+        </div>
+        <div class="template-card" onclick="useTemplate('infraestrutura')">
+          <div class="tc-icon"><i class="fas fa-network-wired"></i></div>
+          <div class="tc-title">Rotina Geral de Infraestrutura</div>
+          <div class="tc-desc">Nobreak, Switches, Organização do Rack</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESTATÍSTICAS -->
+  <div id="page-estatisticas" class="page">
+    <div class="section-title"><i class="fas fa-chart-bar"></i>Estatísticas</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-chart-line"></i>Checklists por Mês</div></div>
+        <canvas id="chart-mensal" height="200"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-chart-pie"></i>Problemas por Setor</div></div>
+        <canvas id="chart-setor" height="200"></canvas>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-chart-bar"></i>Volume por Tipo de Checklist</div></div>
+        <canvas id="chart-tipo" height="200"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-check-double"></i>Status Geral</div></div>
+        <canvas id="chart-status" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLANEJAMENTO -->
+  <div id="page-planejamento" class="page">
+    <div class="section-title"><i class="fas fa-calendar-alt"></i>Planejamento de Rotinas</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-calendar"></i><span id="calendar-month-label">Junho 2025</span></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm btn-outline" onclick="changeMonth(-1)"><i class="fas fa-chevron-left"></i></button>
+          <button class="btn btn-sm btn-primary" onclick="addEvent()"><i class="fas fa-plus"></i> Evento</button>
+          <button class="btn btn-sm btn-outline" onclick="changeMonth(1)"><i class="fas fa-chevron-right"></i></button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="calendar" id="calendar-table"></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="fas fa-list"></i>Eventos do Mês</div></div>
+      <div id="events-list"></div>
+    </div>
+  </div>
+
+  <!-- CRIAR CHECKLIST -->
+  <div id="page-criar-checklist" class="page">
+    <div class="section-title"><i class="fas fa-plus-circle"></i>Criar / Editar Checklists</div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-edit"></i>Novo Modelo de Checklist</div></div>
+        <div class="form-group">
+          <label class="form-label">Nome do Checklist *</label>
+          <input type="text" id="cl-nome" class="form-control" placeholder="Ex: Inspeção Mensal de Servidores">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Categoria</label>
+          <select id="cl-categoria" class="form-select">
+            <option>Infraestrutura</option><option>Computadores</option>
+            <option>Redes</option><option>Segurança</option><option>Outros</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Descrição</label>
+          <textarea id="cl-desc" class="form-control" rows="2" placeholder="Breve descrição do checklist"></textarea>
+        </div>
+        <div class="card-header" style="margin-top:16px">
+          <div class="card-title"><i class="fas fa-list-ul"></i>Perguntas / Campos</div>
+          <button class="btn btn-sm btn-success" onclick="addQuestion()"><i class="fas fa-plus"></i> Adicionar</button>
+        </div>
+        <div id="questions-container"></div>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="saveChecklist()"><i class="fas fa-save"></i> Salvar Modelo</button>
+          <button class="btn btn-outline" onclick="clearChecklist()"><i class="fas fa-times"></i> Limpar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-folder"></i>Modelos Salvos</div>
+          <span id="modelos-count" class="badge badge-primary">0</span>
+        </div>
+        <div id="modelos-list"></div>
+
+        <div class="card-header" style="margin-top:20px">
+          <div class="card-title"><i class="fas fa-lightbulb"></i>Ideias de Formulários</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="template-card" onclick="loadTemplate('computadores')">
+            <div style="display:flex;align-items:center;gap:10px">
+              <i class="fas fa-desktop" style="color:#1a73e8;font-size:20px"></i>
+              <div>
+                <div style="font-weight:600;font-size:13px">Computadores dos Setores</div>
+                <div style="font-size:11px;color:#888">6 campos padrão</div>
+              </div>
+              <span class="badge badge-primary" style="margin-left:auto">Template</span>
+            </div>
+          </div>
+          <div class="template-card" onclick="loadTemplate('equipamentos')">
+            <div style="display:flex;align-items:center;gap:10px">
+              <i class="fas fa-server" style="color:#137333;font-size:20px"></i>
+              <div>
+                <div style="font-weight:600;font-size:13px">Equipamentos de TI na Usina</div>
+                <div style="font-size:11px;color:#888">6 campos padrão</div>
+              </div>
+              <span class="badge badge-success" style="margin-left:auto">Template</span>
+            </div>
+          </div>
+          <div class="template-card" onclick="loadTemplate('infraestrutura')">
+            <div style="display:flex;align-items:center;gap:10px">
+              <i class="fas fa-network-wired" style="color:#e37400;font-size:20px"></i>
+              <div>
+                <div style="font-weight:600;font-size:13px">Rotina de Infraestrutura</div>
+                <div style="font-size:11px;color:#888">3 campos padrão</div>
+              </div>
+              <span class="badge badge-warning" style="margin-left:auto">Template</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORMULÁRIOS -->
+  <div id="page-formularios" class="page">
+    <div class="section-title"><i class="fas fa-clipboard-list"></i>Formulários</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-file-alt"></i>Selecionar Checklist</div>
+        </div>
+        <div id="form-selector">
+          <div style="text-align:center;padding:30px;color:#adb5bd">
+            <i class="fas fa-clipboard" style="font-size:36px;margin-bottom:8px;display:block"></i>
+            Nenhum modelo disponível.<br>
+            <a href="#" onclick="openPage('criar-checklist')" style="color:var(--accent-blue)">Crie um modelo primeiro</a>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="form-fill-area" style="display:none">
+        <div class="card-header">
+          <div class="card-title" id="form-fill-title"><i class="fas fa-pencil-alt"></i>Preencher</div>
+          <button class="btn btn-sm btn-outline" onclick="closeFormFill()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Responsável</label>
+          <input type="text" id="form-responsavel" class="form-control" placeholder="Nome do técnico">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Setor / Localização</label>
+          <input type="text" id="form-setor" class="form-control" placeholder="Ex: TI Central, Sala 3">
+        </div>
+        <div id="form-questions-area"></div>
+        <div class="form-group">
+          <label class="form-label">Observações Gerais</label>
+          <textarea id="form-obs" class="form-control" rows="2" placeholder="Observações adicionais..."></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-success" onclick="submitForm()"><i class="fas fa-paper-plane"></i> Finalizar</button>
+          <button class="btn btn-outline" onclick="closeFormFill()"><i class="fas fa-times"></i> Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-history"></i>Histórico de Respostas</div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="hist-search" class="form-control" style="width:200px" placeholder="Buscar..." oninput="filterHistory()">
+          <button class="btn btn-sm btn-outline" onclick="exportHistory()"><i class="fas fa-download"></i> Exportar</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="table">
+          <thead><tr><th>Data</th><th>Checklist</th><th>Responsável</th><th>Setor</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKLIST ESCANEADO -->
+  <div id="page-checklist-escaneado" class="page">
+    <div class="section-title"><i class="fas fa-file-scan"></i>Checklist Escaneado (Manual)</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-upload"></i>Enviar Documento Digitalizado</div></div>
+        <div class="form-group">
+          <label class="form-label">Tipo de Checklist *</label>
+          <select id="scan-tipo" class="form-select">
+            <option>Computadores dos Setores</option>
+            <option>Equipamentos de TI na Usina</option>
+            <option>Rotina de Infraestrutura</option>
+            <option>Outro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Responsável *</label>
+          <input type="text" id="scan-resp" class="form-control" placeholder="Nome do técnico">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Data da Vistoria *</label>
+          <input type="date" id="scan-data" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Setor / Localização</label>
+          <input type="text" id="scan-setor" class="form-control" placeholder="Ex: Sala de Servidores">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Observações</label>
+          <textarea id="scan-obs" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Arquivo (Imagem ou PDF) *</label>
+          <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <div style="font-weight:600;margin-bottom:4px">Clique ou arraste o arquivo aqui</div>
+            <div style="font-size:12px;color:#888">Suporte: JPG, PNG, PDF (máx. 5MB)</div>
+          </div>
+          <input type="file" id="file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileUpload(event)">
+        </div>
+        <div id="file-preview" style="display:none;margin-bottom:16px">
+          <div style="font-size:12px;color:#555;margin-bottom:8px">Arquivo selecionado:</div>
+          <div id="file-name" style="font-weight:600;font-size:13px"></div>
+        </div>
+        <button class="btn btn-primary" onclick="submitScan()"><i class="fas fa-save"></i> Salvar Digitalizado</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-list"></i>Documentos Escaneados</div></div>
+        <div id="scanned-list">
+          <div style="text-align:center;padding:30px;color:#adb5bd">
+            <i class="fas fa-file-image" style="font-size:32px;margin-bottom:8px;display:block"></i>
+            Nenhum documento escaneado ainda
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TI REMOTA (OFFLINE) -->
+  <div id="page-ti-remota" class="page">
+    <div class="section-title"><i class="fas fa-wifi"></i>TI Remota — Modo Offline</div>
+
+    <div class="card" style="border:2px solid #ffc107;background:#fffdf0">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="font-size:32px"><i class="fas fa-satellite-dish" style="color:#e37400"></i></div>
+          <div>
+            <div style="font-weight:700;font-size:15px">Módulo de Contingência — Operação de Campo</div>
+            <div style="font-size:13px;color:#666">Preencha checklists mesmo sem internet. Os dados ficam seguros no dispositivo.</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div id="connection-status" class="offline-indicator online"><span class="pulse green"></span>Conectado</div>
+          <button class="btn btn-warning" onclick="simulateOffline()" id="toggle-offline-btn"><i class="fas fa-power-off"></i> Simular Offline</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-edit"></i>Preencher Checklist Offline</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Modelo de Checklist</label>
+          <select id="offline-checklist-select" class="form-select" onchange="loadOfflineForm()"></select>
+        </div>
+        <div id="offline-form-area"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn btn-warning" onclick="saveOfflineChecklist()"><i class="fas fa-save"></i> Salvar na Fila</button>
+          <button class="btn btn-outline" onclick="clearOfflineForm()"><i class="fas fa-times"></i> Limpar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-clock"></i>Fila de Sincronização</div>
+          <span id="queue-badge-count" class="badge badge-warning">0 aguardando</span>
+        </div>
+        <div id="offline-queue-list">
+          <div style="text-align:center;padding:20px;color:#adb5bd">
+            <i class="fas fa-check-circle" style="font-size:28px;color:#198754;margin-bottom:8px;display:block"></i>
+            Fila vazia — tudo sincronizado!
+          </div>
+        </div>
+        <div style="margin-top:16px">
+          <button class="btn btn-green" style="width:100%;justify-content:center" onclick="syncQueue()" id="sync-btn">
+            <i class="fas fa-sync"></i> Sincronizar com o Servidor
+          </button>
+          <div style="font-size:11px;color:#888;text-align:center;margin-top:6px">
+            Envia todos os checklists pendentes e dispara e-mails em lote
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROBLEMAS -->
+  <div id="page-problemas" class="page">
+    <div class="section-title"><i class="fas fa-exclamation-triangle"></i>Registro de Problemas</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-bug"></i>Problemas Detectados</div>
+        <div style="display:flex;gap:8px">
+          <select id="prob-filter" class="form-select" style="width:150px" onchange="filterProblems()">
+            <option value="">Todos</option>
+            <option value="Aberto">Abertos</option>
+            <option value="Em Andamento">Em Andamento</option>
+            <option value="Resolvido">Resolvidos</option>
+          </select>
+          <button class="btn btn-sm btn-primary" onclick="addManualProblem()"><i class="fas fa-plus"></i> Registrar</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="table">
+          <thead><tr><th>ID</th><th>Data</th><th>Origem</th><th>Setor</th><th>Descrição</th><th>Prioridade</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody id="problems-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEMBRETES -->
+  <div id="page-lembretes" class="page">
+    <div class="section-title"><i class="fas fa-bell"></i>Lembretes e Avisos</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-plus"></i>Novo Lembrete</div></div>
+        <div class="form-group">
+          <label class="form-label">Título *</label>
+          <input type="text" id="lem-titulo" class="form-control" placeholder="Ex: Verificar backup semanal">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Data / Hora</label>
+          <input type="datetime-local" id="lem-data" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Prioridade</label>
+          <select id="lem-prioridade" class="form-select">
+            <option>Normal</option><option>Alta</option><option>Urgente</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Descrição</label>
+          <textarea id="lem-desc" class="form-control" rows="2"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addLembrete()"><i class="fas fa-save"></i> Salvar Lembrete</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-list"></i>Lembretes Ativos</div></div>
+        <div id="lembretes-list">
+          <div style="text-align:center;padding:30px;color:#adb5bd">
+            <i class="fas fa-bell-slash" style="font-size:32px;margin-bottom:8px;display:block"></i>
+            Nenhum lembrete cadastrado
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJETOS (KANBAN) -->
+  <div id="page-projetos" class="page">
+    <div class="section-title"><i class="fas fa-project-diagram"></i>Projetos — Ações Corretivas (Kanban)</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-columns"></i>Quadro de Tarefas</div>
+        <button class="btn btn-sm btn-primary" onclick="addKanbanCard()"><i class="fas fa-plus"></i> Nova Tarefa</button>
+      </div>
+      <div class="kanban-board">
+        <div class="kanban-col">
+          <div class="kanban-col-title">
+            <span><i class="fas fa-inbox" style="color:#6c757d"></i> A Fazer</span>
+            <span class="badge badge-secondary" id="k-todo-count">0</span>
+          </div>
+          <div id="k-todo" ondragover="event.preventDefault()" ondrop="dropCard(event,'todo')"></div>
+        </div>
+        <div class="kanban-col">
+          <div class="kanban-col-title">
+            <span><i class="fas fa-spinner" style="color:#0d6efd"></i> Em Andamento</span>
+            <span class="badge badge-primary" id="k-doing-count">0</span>
+          </div>
+          <div id="k-doing" ondragover="event.preventDefault()" ondrop="dropCard(event,'doing')"></div>
+        </div>
+        <div class="kanban-col">
+          <div class="kanban-col-title">
+            <span><i class="fas fa-check" style="color:#198754"></i> Concluído</span>
+            <span class="badge badge-success" id="k-done-count">0</span>
+          </div>
+          <div id="k-done" ondragover="event.preventDefault()" ondrop="dropCard(event,'done')"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOCUMENTOS -->
+  <div id="page-documentos" class="page">
+    <div class="section-title"><i class="fas fa-folder-open"></i>Central de Documentos</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-file"></i>Todos os Arquivos</div>
+        <div style="display:flex;gap:8px">
+          <select id="doc-filter" class="form-select" style="width:150px" onchange="filterDocs()">
+            <option value="">Todos</option>
+            <option value="digital">Digitais</option>
+            <option value="escaneado">Escaneados</option>
+            <option value="offline">Offline</option>
+          </select>
+          <input type="text" id="doc-search" class="form-control" style="width:200px" placeholder="Buscar..." oninput="filterDocs()">
+        </div>
+      </div>
+      <div id="docs-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px">
+        <div style="text-align:center;padding:30px;color:#adb5bd;grid-column:1/-1">
+          <i class="fas fa-folder-open" style="font-size:40px;margin-bottom:8px;display:block"></i>
+          Nenhum documento encontrado
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USUÁRIOS -->
+  <div id="page-usuarios" class="page">
+    <div class="section-title"><i class="fas fa-users-cog"></i>Gerenciar Usuários</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-user-plus"></i>Novo Usuário</div></div>
+        <div class="form-group">
+          <label class="form-label">Nome Completo *</label>
+          <input type="text" id="usr-nome" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Login *</label>
+          <input type="text" id="usr-login" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Senha *</label>
+          <input type="password" id="usr-senha" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Perfil</label>
+          <select id="usr-perfil" class="form-select">
+            <option>Técnico</option><option>Supervisor</option><option>Administrador</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">E-mail</label>
+          <input type="email" id="usr-email" class="form-control">
+        </div>
+        <button class="btn btn-primary" onclick="saveUser()"><i class="fas fa-save"></i> Salvar Usuário</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-list"></i>Usuários Cadastrados</div></div>
+        <div style="overflow-x:auto">
+          <table class="table">
+            <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERMISSÕES -->
+  <div id="page-permissoes" class="page">
+    <div class="section-title"><i class="fas fa-shield-alt"></i>Controle de Permissões</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-lock"></i>Módulos Visíveis por Perfil</div>
+        <button class="btn btn-sm btn-success" onclick="savePermissions()"><i class="fas fa-save"></i> Salvar Permissões</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="table perm-table">
+          <thead>
+            <tr>
+              <th>Módulo</th>
+              <th><i class="fas fa-user" style="color:#198754"></i> Técnico</th>
+              <th><i class="fas fa-user-tie" style="color:#0d6efd"></i> Supervisor</th>
+              <th style="color:#999;font-size:11px">Administrador (fixo)</th>
+            </tr>
+          </thead>
+          <tbody id="perm-tbody"></tbody>
+        </table>
+      </div>
+      <div class="alert alert-info" style="margin-top:12px">
+        <i class="fas fa-info-circle"></i>
+        Módulos desmarcados desaparecem completamente do menu do perfil correspondente.
+      </div>
+    </div>
+  </div>
+
+  <!-- AUDITORIA -->
+  <div id="page-auditoria" class="page">
+    <div class="section-title"><i class="fas fa-history"></i>Log de Auditoria</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-stream"></i>Histórico de Ações</div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="audit-search" class="form-control" style="width:200px" placeholder="Buscar..." oninput="filterAudit()">
+          <button class="btn btn-sm btn-danger" onclick="clearAudit()" id="clear-audit-btn"><i class="fas fa-trash"></i> Limpar</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="table">
+          <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Perfil</th><th>Ação</th><th>Módulo</th><th>Detalhes</th></tr></thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ========== TOAST CONTAINER ========== -->
+<div id="toast-container"></div>
+
+<!-- ========== MODAL: VISUALIZAR RESPOSTA ========== -->
+<div class="modal-overlay" id="modal-view-response">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fas fa-clipboard-check" style="color:#0d6efd"></i> Detalhes da Resposta</div>
+      <button class="modal-close" onclick="closeModal('modal-view-response')">×</button>
+    </div>
+    <div id="modal-response-content"></div>
+  </div>
+</div>
+
+<!-- ========== MODAL: NOVO PROBLEMA ========== -->
+<div class="modal-overlay" id="modal-new-problem">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fas fa-bug" style="color:#dc3545"></i> Registrar Problema</div>
+      <button class="modal-close" onclick="closeModal('modal-new-problem')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição *</label>
+      <textarea id="prob-desc" class="form-control" rows="3"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Setor</label>
+      <input type="text" id="prob-setor" class="form-control" placeholder="Ex: TI Central">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Prioridade</label>
+      <select id="prob-prioridade" class="form-select">
+        <option>Baixa</option><option>Média</option><option>Alta</option><option>Crítica</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-danger" onclick="saveProblem()"><i class="fas fa-save"></i> Salvar</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-new-problem')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: KANBAN ========== -->
+<div class="modal-overlay" id="modal-kanban">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fas fa-tasks"></i> Nova Tarefa</div>
+      <button class="modal-close" onclick="closeModal('modal-kanban')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Título *</label>
+      <input type="text" id="kan-titulo" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição</label>
+      <textarea id="kan-desc" class="form-control" rows="2"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Responsável</label>
+      <input type="text" id="kan-resp" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Prioridade</label>
+      <select id="kan-prioridade" class="form-select">
+        <option>Normal</option><option>Alta</option><option>Urgente</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Coluna</label>
+      <select id="kan-col" class="form-select">
+        <option value="todo">A Fazer</option>
+        <option value="doing">Em Andamento</option>
+        <option value="done">Concluído</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveKanbanCard()"><i class="fas fa-save"></i> Salvar</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-kanban')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: CALENDÁRIO EVENTO ========== -->
+<div class="modal-overlay" id="modal-event">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fas fa-calendar-plus"></i> Novo Evento</div>
+      <button class="modal-close" onclick="closeModal('modal-event')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Título *</label>
+      <input type="text" id="evt-titulo" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Data *</label>
+      <input type="date" id="evt-data" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tipo</label>
+      <select id="evt-tipo" class="form-select">
+        <option>Preventiva</option><option>Corretiva</option><option>Reunião</option><option>Outro</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição</label>
+      <textarea id="evt-desc" class="form-control" rows="2"></textarea>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveEvent()"><i class="fas fa-save"></i> Salvar</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-event')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: VISUALIZAR DOCUMENTO ========== -->
+<div class="modal-overlay" id="modal-doc-view">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title" id="doc-view-title"><i class="fas fa-file"></i> Documento</div>
+      <button class="modal-close" onclick="closeModal('modal-doc-view')">×</button>
+    </div>
+    <div id="doc-view-content" style="text-align:center"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// EMAILJS CONFIGURATION
+// Insira suas chaves abaixo após criar conta em emailjs.com
+// ============================================================
+const EMAILJS_CONFIG = {
+  SERVICE_ID: 'YOUR_SERVICE_ID',       // Ex: 'service_abc123'
+  TEMPLATE_ID: 'YOUR_TEMPLATE_ID',     // Ex: 'template_xyz789'
+  PUBLIC_KEY: 'YOUR_PUBLIC_KEY'        // Ex: 'AbCdEfGhIjKlMnOp'
+};
+const NOTIFY_EMAIL = 'vinicius.alves@usinapanorama.com.br';
+
+// Inicializar EmailJS (descomente quando tiver as chaves)
+// emailjs.init(EMAILJS_CONFIG.PUBLIC_KEY);
+
+/**
+ * Envia notificação por e-mail via EmailJS
+ * @param {string} subject - Assunto do e-mail
+ * @param {object} data - Dados do checklist
+ */
+async function sendEmailNotification(subject, data) {
+  try {
+    // Descomente o bloco abaixo quando tiver as chaves configuradas:
+    /*
+    await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, {
+      to_email: NOTIFY_EMAIL,
+      subject: subject,
+      checklist_nome: data.checklist || 'N/A',
+      responsavel: data.responsavel || 'N/A',
+      setor: data.setor || 'N/A',
+      data_hora: data.dataHora || new Date().toLocaleString('pt-BR'),
+      resumo: data.resumo || 'Sem detalhes',
+      status: data.status || 'Finalizado'
+    });
+    */
+    console.log('[EmailJS] E-mail simulado enviado para:', NOTIFY_EMAIL, '| Dados:', data);
+    addAuditLog('Sistema', 'Notificação', `E-mail enviado: ${subject}`);
+  } catch(err) {
+    console.error('[EmailJS] Erro ao enviar:', err);
+  }
+}
+
+// ============================================================
+// DATA LAYER — LocalStorage
+// ============================================================
+const LS = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+  del: k => localStorage.removeItem(k)
+};
+
+function getData(key, def=[]) { return LS.get(key) ?? def; }
+function setData(key, val) { LS.set(key, val); }
+
+// ============================================================
+// DEFAULT DATA INIT
+// ============================================================
+function initDefaultData() {
+  // Users
+  if (!LS.get('users')) {
+    setData('users', [
+      { id:1, nome:'Administrador', login:'administrador', senha:'Suporte@panorama.ç', perfil:'Administrador', email:'admin@usinapanorama.com.br', ativo:true }
+    ]);
+  }
+  // Default checklists templates
+  if (!LS.get('checklists')) {
+    setData('checklists', [
+      {
+        id: 'tpl_comp', nome: 'Checklist de Computadores dos Setores',
+        categoria: 'Computadores', desc: 'Verificação periódica dos computadores',
+        questions: [
+          { id:'q1', label:'Tag do Ativo', type:'text', required:true },
+          { id:'q2', label:'Setor', type:'text', required:true },
+          { id:'q3', label:'Limpeza Física Realizada?', type:'select', options:['OK','Necessário','Crítico'], required:true },
+          { id:'q4', label:'Status do Antivírus', type:'select', options:['Atualizado','Desatualizado','Sem Antivírus'], required:true },
+          { id:'q5', label:'Espaço em Disco (% livre)', type:'text', required:false },
+          { id:'q6', label:'Teste de Rede (Ping)', type:'select', options:['OK','Lento','Sem Conexão'], required:true }
+        ]
+      },
+      {
+        id: 'tpl_equip', nome: 'Checklist de Equipamentos de TI na Usina',
+        categoria: 'Infraestrutura', desc: 'Inspeção de equipamentos em campo',
+        questions: [
+          { id:'q1', label:'Identificação do Ativo', type:'text', required:true },
+          { id:'q2', label:'Localização na Planta', type:'text', required:true },
+          { id:'q3', label:'Status dos Cabos', type:'select', options:['OK','Danificado','Ausente'], required:true },
+          { id:'q4', label:'Temperatura Visual (aquecimento?)', type:'select', options:['Normal','Aquecido','Superaquecido'], required:true },
+          { id:'q5', label:'Teste de Comunicação/Ping', type:'select', options:['OK','Intermitente','Falhou'], required:true },
+          { id:'q6', label:'Integridade da Carcaça', type:'select', options:['Íntegra','Avariada','Necessita Troca'], required:true }
+        ]
+      },
+      {
+        id: 'tpl_infra', nome: 'Rotina Geral de Infraestrutura',
+        categoria: 'Infraestrutura', desc: 'Verificação semanal de infraestrutura',
+        questions: [
+          { id:'q1', label:'Status do Nobreak', type:'select', options:['OK','Em Alerta','Falha'], required:true },
+          { id:'q2', label:'Verificação de Switches', type:'select', options:['Todos OK','Parcial','Falha Total'], required:true },
+          { id:'q3', label:'Organização do Rack', type:'select', options:['Organizado','Necessita Atenção','Desorganizado'], required:true }
+        ]
+      }
+    ]);
+  }
+  // Permissions
+  if (!LS.get('permissions')) {
+    const modules = ['dashboard','estatisticas','planejamento','criar-checklist','formularios','checklist-escaneado','ti-remota','problemas','lembretes','projetos','documentos'];
+    const perms = {};
+    modules.forEach(m => { perms[m] = { tecnico: true, supervisor: true }; });
+    setData('permissions', perms);
+  }
+  if (!LS.get('kanban')) setData('kanban', []);
+  if (!LS.get('responses')) setData('responses', []);
+  if (!LS.get('problems')) setData('problems', []);
+  if (!LS.get('lembretes')) setData('lembretes', []);
+  if (!LS.get('events')) setData('events', []);
+  if (!LS.get('audit')) setData('audit', []);
+  if (!LS.get('offline_queue')) setData('offline_queue', []);
+  if (!LS.get('scanned')) setData('scanned', []);
+  if (!LS.get('documents')) setData('documents', []);
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+let currentUser = null;
+
+function doLogin() {
+  const login = document.getElementById('login-user').value.trim();
+  const senha = document.getElementById('login-pass').value;
+  const users = getData('users');
+  const user = users.find(u => u.login === login && u.senha === senha && u.ativo !== false);
+  if (!user) {
+    const el = document.getElementById('login-error');
+    el.style.display = 'flex';
+    el.querySelector('span').textContent = 'Usuário ou senha incorretos.';
+    return;
+  }
+  currentUser = user;
+  document.getElementById('login-page').style.display = 'none';
+  initApp();
+  addAuditLog(user.nome, 'Login', 'Acesso ao sistema');
+}
+
+function doLogout() {
+  addAuditLog(currentUser?.nome, 'Logout', 'Saiu do sistema');
+  currentUser = null;
+  document.getElementById('login-page').style.display = 'flex';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+function togglePass() {
+  const el = document.getElementById('login-pass');
+  const icon = document.getElementById('eye-icon');
+  if (el.type === 'password') { el.type = 'text'; icon.className = 'fas fa-eye-slash'; }
+  else { el.type = 'password'; icon.className = 'fas fa-eye'; }
+}
+
+// Press Enter on login
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('login-pass').focus(); });
+
+// ============================================================
+// APP INIT
+// ============================================================
+function initApp() {
+  updateUserUI();
+  applyPermissions();
+  updateBadges();
+  openPage('dashboard');
+}
+
+function updateUserUI() {
+  if (!currentUser) return;
+  const initials = currentUser.nome.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('sidebar-avatar').textContent = initials;
+  document.getElementById('header-avatar').textContent = initials;
+  document.getElementById('sidebar-name').textContent = currentUser.nome;
+  document.getElementById('sidebar-role').textContent = currentUser.perfil;
+  document.getElementById('header-user-name').textContent = currentUser.nome;
+  // Admin-only items
+  const isAdmin = currentUser.perfil === 'Administrador';
+  ['nav-usuarios','nav-permissoes','nav-auditoria','admin-section-title'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.style.display = isAdmin ? '' : 'none';
+  });
+}
+
+function applyPermissions() {
+  if (!currentUser || currentUser.perfil === 'Administrador') return;
+  const perms = getData('permissions', {});
+  const role = currentUser.perfil.toLowerCase();
+  document.querySelectorAll('[data-module]').forEach(el => {
+    const mod = el.getAttribute('data-module');
+    if (perms[mod]) {
+      const allowed = role === 'supervisor' ? perms[mod].supervisor : perms[mod].tecnico;
+      el.style.display = allowed ? '' : 'none';
+    }
+  });
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+const pageTitles = {
+  dashboard:'Meu Painel', estatisticas:'Estatísticas', planejamento:'Planejamento',
+  'criar-checklist':'Criar Checklists', formularios:'Formulários',
+  'checklist-escaneado':'Checklist Escaneado', 'ti-remota':'TI Remota (Offline)',
+  problemas:'Problemas', lembretes:'Lembretes', projetos:'Projetos (Kanban)',
+  documentos:'Documentos', usuarios:'Usuários', permissoes:'Permissões', auditoria:'Auditoria'
+};
+
+let sidebarCollapsed = false;
+
+function openPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const page = document.getElementById('page-' + id);
+  if (page) page.classList.add('active');
+  document.querySelectorAll(`[data-page="${id}"]`).forEach(n => n.classList.add('active'));
+  document.getElementById('breadcrumb-text').textContent = pageTitles[id] || id;
+  // Load page data
+  const loaders = {
+    dashboard: loadDashboard, estatisticas: loadStatistics, planejamento: loadCalendar,
+    'criar-checklist': loadChecklists, formularios: loadForms, 'ti-remota': loadOffline,
+    problemas: loadProblems, lembretes: loadLembretes, projetos: loadKanban,
+    documentos: loadDocuments, usuarios: loadUsers, permissoes: loadPermissions,
+    auditoria: loadAudit, 'checklist-escaneado': loadScanned
+  };
+  if (loaders[id]) loaders[id]();
+}
+
+function toggleSidebar() {
+  sidebarCollapsed = !sidebarCollapsed;
+  document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
+  document.getElementById('header').classList.toggle('collapsed', sidebarCollapsed);
+  document.getElementById('main').classList.toggle('collapsed', sidebarCollapsed);
+  const bar = document.getElementById('offline-bar');
+  bar.classList.toggle('collapsed-bar', sidebarCollapsed);
+}
+
+// ============================================================
+// MODALS
+// ============================================================
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type='info', duration=3000) {
+  const icons = { success:'fas fa-check-circle', error:'fas fa-times-circle', warning:'fas fa-exclamation-triangle', info:'fas fa-info-circle' };
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<i class="${icons[type]||icons.info}"></i>${msg}`;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(() => t.remove(), duration);
+}
+
+// ============================================================
+// AUDIT LOG
+// ============================================================
+function addAuditLog(user, action, details, module='Sistema') {
+  const audit = getData('audit');
+  audit.unshift({
+    id: Date.now(), user: user||'Sistema', perfil: currentUser?.perfil||'Sistema',
+    action, module, details, ts: new Date().toLocaleString('pt-BR')
+  });
+  setData('audit', audit.slice(0, 500)); // Keep last 500
+}
+
+// ============================================================
+// BADGES UPDATE
+// ============================================================
+function updateBadges() {
+  const problems = getData('problems').filter(p => p.status !== 'Resolvido');
+  document.getElementById('problemas-badge').textContent = problems.length;
+  document.getElementById('problemas-badge').style.display = problems.length ? '' : 'none';
+  const queue = getData('offline_queue');
+  const badge = document.getElementById('offline-badge');
+  badge.textContent = queue.length;
+  badge.style.display = queue.length ? '' : 'none';
+  document.getElementById('offline-count').textContent = queue.length;
+  const offlineBar = document.getElementById('offline-bar');
+  offlineBar.classList.toggle('show', queue.length > 0);
+  const lembretes = getData('lembretes').filter(l => !l.done);
+  document.getElementById('bell-dot').style.display = lembretes.length ? '' : 'none';
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function loadDashboard() {
+  const responses = getData('responses');
+  const today = new Date().toLocaleDateString('pt-BR');
+  const todayCount = responses.filter(r => r.dataHora?.startsWith(today)).length;
+  const problems = getData('problems').filter(p => p.status !== 'Resolvido');
+  const thisMonth = new Date().toLocaleDateString('pt-BR', {month:'2-digit',year:'numeric'});
+  const monthCount = responses.filter(r => r.dataHora?.includes('/'+thisMonth.split('/')[0]+'/'+thisMonth.split('/')[1])).length;
+  const queue = getData('offline_queue');
+
+  document.getElementById('stat-total').textContent = todayCount;
+  document.getElementById('stat-problemas').textContent = problems.length;
+  document.getElementById('stat-concluidos').textContent = responses.length;
+  document.getElementById('stat-pendentes').textContent = queue.length;
+
+  // Recent activities
+  const area = document.getElementById('recent-activities');
+  if (!responses.length) {
+    area.innerHTML = '<div style="text-align:center;padding:30px;color:#adb5bd"><i class="fas fa-inbox" style="font-size:32px;margin-bottom:8px;display:block"></i>Nenhuma atividade ainda</div>';
+    return;
+  }
+  area.innerHTML = responses.slice(-5).reverse().map(r => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #f1f3f5">
+      <div style="width:32px;height:32px;border-radius:50%;background:#e8f0fe;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <i class="fas fa-clipboard-check" style="color:#1a73e8;font-size:13px"></i>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500">${r.checklist}</div>
+        <div style="font-size:11px;color:#888">${r.responsavel} — ${r.dataHora}</div>
+      </div>
+      <span class="badge ${r.status==='ok'?'badge-success':'badge-warning'}">${r.status==='ok'?'OK':'Alerta'}</span>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// STATISTICS
+// ============================================================
+let chartsInit = {};
+function loadStatistics() {
+  const responses = getData('responses');
+  setTimeout(() => {
+    // Monthly chart
+    const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const monthly = new Array(12).fill(0);
+    responses.forEach(r => { const m = new Date().getMonth(); monthly[m]++; });
+    monthly[new Date().getMonth()] = responses.length;
+
+    if (!chartsInit.mensal) {
+      chartsInit.mensal = new Chart(document.getElementById('chart-mensal'), {
+        type:'line', data: { labels: months, datasets: [{ label:'Checklists', data: monthly, borderColor:'#0d6efd', backgroundColor:'rgba(13,110,253,0.1)', tension:0.4, fill:true }] },
+        options: { responsive:true, plugins:{legend:{display:false}} }
+      });
+    }
+
+    // By sector
+    const sectors = {};
+    getData('problems').forEach(p => { sectors[p.setor||'Outros'] = (sectors[p.setor||'Outros']||0)+1; });
+    if (!chartsInit.setor) {
+      chartsInit.setor = new Chart(document.getElementById('chart-setor'), {
+        type:'doughnut', data: {
+          labels: Object.keys(sectors).length ? Object.keys(sectors) : ['Sem dados'],
+          datasets: [{ data: Object.values(sectors).length ? Object.values(sectors) : [1], backgroundColor:['#0d6efd','#198754','#dc3545','#ffc107','#0dcaf0','#6c757d'] }]
+        },
+        options: { responsive:true, plugins:{legend:{position:'bottom'}} }
+      });
+    }
+
+    // By type
+    const types = {};
+    responses.forEach(r => { types[r.checklist||'Outros'] = (types[r.checklist||'Outros']||0)+1; });
+    if (!chartsInit.tipo) {
+      chartsInit.tipo = new Chart(document.getElementById('chart-tipo'), {
+        type:'bar', data: {
+          labels: Object.keys(types).length ? Object.keys(types) : ['Sem dados'],
+          datasets: [{ label:'Respostas', data: Object.values(types).length ? Object.values(types) : [0], backgroundColor:'#0d6efd', borderRadius:4 }]
+        },
+        options: { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+      });
+    }
+
+    // Status
+    const ok = responses.filter(r=>r.status==='ok').length;
+    const alerta = responses.filter(r=>r.status==='alert').length;
+    if (!chartsInit.status) {
+      chartsInit.status = new Chart(document.getElementById('chart-status'), {
+        type:'pie', data: {
+          labels:['OK','Com Alertas'],
+          datasets:[{data:[ok||1,alerta], backgroundColor:['#198754','#ffc107']}]
+        },
+        options:{responsive:true,plugins:{legend:{position:'bottom'}}}
+      });
+    }
+  }, 100);
+}
+
+// ============================================================
+// CALENDAR
+// ============================================================
+let calendarDate = new Date();
+
+function loadCalendar() { renderCalendar(); }
+
+function changeMonth(delta) {
+  calendarDate.setMonth(calendarDate.getMonth() + delta);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const year = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+  const label = calendarDate.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  document.getElementById('calendar-month-label').textContent = label.charAt(0).toUpperCase()+label.slice(1);
+
+  const events = getData('events');
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const today = new Date();
+
+  let html = '<thead><tr>';
+  ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach(d => html += `<th>${d}</th>`);
+  html += '</tr></thead><tbody><tr>';
+
+  let day = 1;
+  for (let i=0; i<42; i++) {
+    if (i < firstDay || day > daysInMonth) {
+      html += '<td style="background:#f8f9fa"></td>';
+    } else {
+      const isToday = today.getFullYear()===year && today.getMonth()===month && today.getDate()===day;
+      const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const dayEvents = events.filter(e => e.date === dateStr);
+      html += `<td class="${isToday?'today':''}">
+        <div class="day-num">${day}</div>
+        ${dayEvents.map(e=>`<div class="event ${e.tipo==='Corretiva'?'warning':''}" title="${e.titulo}">${e.titulo.substring(0,12)}</div>`).join('')}
+      </td>`;
+      day++;
+    }
+    if ((i+1)%7===0 && day<=daysInMonth) html += '</tr><tr>';
+  }
+  html += '</tr></tbody>';
+  document.getElementById('calendar-table').innerHTML = html;
+
+  // Events list
+  const list = document.getElementById('events-list');
+  const monthEvents = events.filter(e => e.date?.startsWith(`${year}-${String(month+1).padStart(2,'0')}`));
+  if (!monthEvents.length) {
+    list.innerHTML = '<div style="text-align:center;padding:20px;color:#adb5bd">Nenhum evento neste mês</div>';
+  } else {
+    list.innerHTML = monthEvents.map(e => `
+      <div style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #f1f3f5">
+        <i class="fas fa-calendar-day" style="color:#0d6efd;width:20px"></i>
+        <div style="flex:1"><div style="font-weight:500;font-size:13px">${e.titulo}</div>
+        <div style="font-size:11px;color:#888">${e.date} — ${e.tipo}</div></div>
+        <button class="btn btn-sm btn-danger" onclick="deleteEvent('${e.id}')"><i class="fas fa-trash"></i></button>
+      </div>
+    `).join('');
+  }
+}
+
+function addEvent() { document.getElementById('evt-data').value = ''; openModal('modal-event'); }
+
+function saveEvent() {
+  const titulo = document.getElementById('evt-titulo').value.trim();
+  const date = document.getElementById('evt-data').value;
+  const tipo = document.getElementById('evt-tipo').value;
+  const desc = document.getElementById('evt-desc').value;
+  if (!titulo || !date) { showToast('Preencha título e data', 'warning'); return; }
+  const events = getData('events');
+  events.push({ id: Date.now().toString(), titulo, date, tipo, desc });
+  setData('events', events);
+  closeModal('modal-event');
+  renderCalendar();
+  showToast('Evento salvo!', 'success');
+  addAuditLog(currentUser.nome, 'Criar Evento', titulo, 'planejamento');
+}
+
+function deleteEvent(id) {
+  const events = getData('events').filter(e => e.id !== id);
+  setData('events', events);
+  renderCalendar();
+  showToast('Evento removido', 'info');
+}
+
+// ============================================================
+// CHECKLIST EDITOR
+// ============================================================
+let questionCount = 0;
+let editingChecklistId = null;
+
+function loadChecklists() {
+  const list = getData('checklists');
+  document.getElementById('modelos-count').textContent = list.length;
+  const el = document.getElementById('modelos-list');
+  if (!list.length) { el.innerHTML = '<div style="text-align:center;padding:20px;color:#adb5bd">Nenhum modelo criado ainda</div>'; return; }
+  el.innerHTML = list.map(c => `
+    <div style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #f1f3f5">
+      <i class="fas fa-clipboard" style="color:#0d6efd"></i>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500">${c.nome}</div>
+        <div style="font-size:11px;color:#888">${c.categoria} — ${c.questions?.length||0} campos</div>
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="editChecklist('${c.id}')"><i class="fas fa-edit"></i></button>
+      ${currentUser?.perfil==='Administrador'?`<button class="btn btn-sm btn-danger" onclick="deleteChecklist('${c.id}')"><i class="fas fa-trash"></i></button>`:''}
+    </div>
+  `).join('');
+}
+
+function addQuestion(q=null) {
+  questionCount++;
+  const id = q?.id || 'q' + questionCount;
+  const container = document.getElementById('questions-container');
+  const div = document.createElement('div');
+  div.id = 'qitem-' + id;
+  div.style.cssText = 'border:1px solid #dee2e6;border-radius:6px;padding:12px;margin-bottom:8px;background:#f8f9fa';
+  div.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:start">
+      <div>
+        <input type="text" class="form-control" placeholder="Texto da pergunta / campo" value="${q?.label||''}" id="ql-${id}">
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <select class="form-select" id="qt-${id}" onchange="toggleOptions('${id}',this.value)" style="flex:1">
+            <option value="text" ${q?.type==='text'?'selected':''}>Texto Livre</option>
+            <option value="select" ${q?.type==='select'?'selected':''}>Seleção</option>
+            <option value="boolean" ${q?.type==='boolean'?'selected':''}>Sim/Não</option>
+            <option value="number" ${q?.type==='number'?'selected':''}>Número</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap">
+            <input type="checkbox" id="qr-${id}" ${q?.required?'checked':''}> Obrigatório
+          </label>
+        </div>
+        <div id="qopts-${id}" style="${q?.type==='select'?'':'display:none'}; margin-top:8px">
+          <input type="text" class="form-control" placeholder="Opções separadas por vírgula" id="qo-${id}" value="${q?.options?.join(',')||''}">
+        </div>
+      </div>
+      <button type="button" onclick="document.getElementById('qitem-${id}').remove()" class="btn btn-sm btn-danger" style="margin-top:2px"><i class="fas fa-trash"></i></button>
+    </div>
+  `;
+  container.appendChild(div);
+  if (q?.type === 'select') toggleOptions(id, 'select');
+}
+
+function toggleOptions(id, type) {
+  const el = document.getElementById('qopts-' + id);
+  if (el) el.style.display = type === 'select' ? '' : 'none';
+}
+
+function saveChecklist() {
+  const nome = document.getElementById('cl-nome').value.trim();
+  if (!nome) { showToast('Informe o nome do checklist', 'warning'); return; }
+  const qItems = document.getElementById('questions-container').querySelectorAll('[id^="qitem-"]');
+  if (!qItems.length) { showToast('Adicione pelo menos uma pergunta', 'warning'); return; }
+  const questions = [];
+  qItems.forEach(item => {
+    const id = item.id.replace('qitem-','');
+    const label = document.getElementById('ql-'+id)?.value?.trim();
+    const type = document.getElementById('qt-'+id)?.value;
+    const required = document.getElementById('qr-'+id)?.checked;
+    const optsEl = document.getElementById('qo-'+id);
+    const options = optsEl?.value ? optsEl.value.split(',').map(s=>s.trim()) : [];
+    if (label) questions.push({ id, label, type, required, options });
+  });
+  const list = getData('checklists');
+  if (editingChecklistId) {
+    const idx = list.findIndex(c => c.id === editingChecklistId);
+    if (idx >= 0) list[idx] = { ...list[idx], nome, categoria: document.getElementById('cl-categoria').value, desc: document.getElementById('cl-desc').value, questions };
+    showToast('Checklist atualizado!', 'success');
+    addAuditLog(currentUser.nome, 'Editar Checklist', nome, 'criar-checklist');
+  } else {
+    list.push({ id: 'cl_'+Date.now(), nome, categoria: document.getElementById('cl-categoria').value, desc: document.getElementById('cl-desc').value, questions });
+    showToast('Checklist salvo!', 'success');
+    addAuditLog(currentUser.nome, 'Criar Checklist', nome, 'criar-checklist');
+  }
+  setData('checklists', list);
+  clearChecklist();
+  loadChecklists();
+}
+
+function clearChecklist() {
+  editingChecklistId = null;
+  document.getElementById('cl-nome').value = '';
+  document.getElementById('cl-desc').value = '';
+  document.getElementById('questions-container').innerHTML = '';
+  questionCount = 0;
+}
+
+function editChecklist(id) {
+  const cl = getData('checklists').find(c => c.id === id);
+  if (!cl) return;
+  clearChecklist();
+  editingChecklistId = id;
+  document.getElementById('cl-nome').value = cl.nome;
+  document.getElementById('cl-desc').value = cl.desc || '';
+  document.getElementById('cl-categoria').value = cl.categoria;
+  cl.questions.forEach(q => addQuestion(q));
+  openPage('criar-checklist');
+  showToast('Editando: ' + cl.nome, 'info');
+}
+
+function deleteChecklist(id) {
+  if (!confirm('Excluir este checklist?')) return;
+  const list = getData('checklists').filter(c => c.id !== id);
+  setData('checklists', list);
+  loadChecklists();
+  showToast('Checklist excluído', 'warning');
+  addAuditLog(currentUser.nome, 'Excluir Checklist', 'ID: '+id, 'criar-checklist');
+}
+
+const TEMPLATES = {
+  computadores: {
+    nome:'Checklist de Computadores dos Setores', categoria:'Computadores',
+    desc:'Verificação periódica dos computadores dos setores',
+    questions:[
+      {id:'q1',label:'Tag do Ativo',type:'text',required:true},
+      {id:'q2',label:'Setor',type:'text',required:true},
+      {id:'q3',label:'Limpeza Física Realizada?',type:'select',options:['OK','Necessário','Crítico'],required:true},
+      {id:'q4',label:'Status do Antivírus',type:'select',options:['Atualizado','Desatualizado','Sem Antivírus'],required:true},
+      {id:'q5',label:'Espaço em Disco (% livre)',type:'text',required:false},
+      {id:'q6',label:'Teste de Rede (Ping)',type:'select',options:['OK','Lento','Sem Conexão'],required:true}
+    ]
+  },
+  equipamentos: {
+    nome:'Checklist de Equipamentos de TI na Usina', categoria:'Infraestrutura',
+    desc:'Inspeção de equipamentos em campo na usina',
+    questions:[
+      {id:'q1',label:'Identificação do Ativo',type:'text',required:true},
+      {id:'q2',label:'Localização na Planta',type:'text',required:true},
+      {id:'q3',label:'Status dos Cabos',type:'select',options:['OK','Danificado','Ausente'],required:true},
+      {id:'q4',label:'Temperatura Visual',type:'select',options:['Normal','Aquecido','Superaquecido'],required:true},
+      {id:'q5',label:'Teste de Comunicação/Ping',type:'select',options:['OK','Intermitente','Falhou'],required:true},
+      {id:'q6',label:'Integridade da Carcaça',type:'select',options:['Íntegra','Avariada','Necessita Troca'],required:true}
+    ]
+  },
+  infraestrutura: {
+    nome:'Rotina Geral de Infraestrutura', categoria:'Infraestrutura',
+    desc:'Verificação semanal de infraestrutura',
+    questions:[
+      {id:'q1',label:'Status do Nobreak',type:'select',options:['OK','Em Alerta','Falha'],required:true},
+      {id:'q2',label:'Verificação de Switches',type:'select',options:['Todos OK','Parcial','Falha Total'],required:true},
+      {id:'q3',label:'Organização do Rack',type:'select',options:['Organizado','Necessita Atenção','Desorganizado'],required:true}
+    ]
+  }
+};
+
+function loadTemplate(key) {
+  if (!confirm('Carregar template "'+TEMPLATES[key].nome+'"? O formulário atual será substituído.')) return;
+  const t = TEMPLATES[key];
+  clearChecklist();
+  document.getElementById('cl-nome').value = t.nome;
+  document.getElementById('cl-desc').value = t.desc;
+  document.getElementById('cl-categoria').value = t.categoria;
+  t.questions.forEach(q => addQuestion(q));
+  showToast('Template carregado!', 'success');
+}
+
+function useTemplate(key) { openPage('criar-checklist'); setTimeout(()=>loadTemplate(key),100); }
+
+// ============================================================
+// FORMS (FILL)
+// ============================================================
+let selectedChecklist = null;
+
+function loadForms() {
+  const list = getData('checklists');
+  const selector = document.getElementById('form-selector');
+  if (!list.length) {
+    selector.innerHTML = '<div style="text-align:center;padding:30px;color:#adb5bd"><i class="fas fa-clipboard" style="font-size:36px;margin-bottom:8px;display:block"></i>Nenhum modelo disponível.<br><a href="#" onclick="openPage(\'criar-checklist\')" style="color:var(--accent-blue)">Crie um modelo primeiro</a></div>';
+  } else {
+    selector.innerHTML = list.map(c => `
+      <div style="border:1px solid #dee2e6;border-radius:6px;padding:12px;margin-bottom:8px;cursor:pointer;transition:all 0.2s" 
+           onmouseover="this.style.borderColor='#0d6efd'" onmouseout="this.style.borderColor='#dee2e6'"
+           onclick="selectChecklist('${c.id}')">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:36px;height:36px;background:#e8f0fe;border-radius:8px;display:flex;align-items:center;justify-content:center">
+            <i class="fas fa-clipboard" style="color:#1a73e8"></i>
+          </div>
+          <div>
+            <div style="font-weight:600;font-size:13px">${c.nome}</div>
+            <div style="font-size:11px;color:#888">${c.categoria} — ${c.questions?.length||0} campos</div>
+          </div>
+          <button class="btn btn-sm btn-primary" style="margin-left:auto"><i class="fas fa-play"></i> Preencher</button>
+        </div>
+      </div>
+    `).join('');
+  }
+  loadHistoryTable();
+}
+
+function selectChecklist(id) {
+  const cl = getData('checklists').find(c => c.id === id);
+  if (!cl) return;
+  selectedChecklist = cl;
+  document.getElementById('form-fill-title').innerHTML = `<i class="fas fa-pencil-alt"></i>${cl.nome}`;
+  document.getElementById('form-fill-area').style.display = '';
+  document.getElementById('form-responsavel').value = currentUser?.nome || '';
+  const qa = document.getElementById('form-questions-area');
+  qa.innerHTML = cl.questions.map(q => `
+    <div class="form-group">
+      <label class="form-label">${q.label}${q.required?' <span style="color:red">*</span>':''}</label>
+      ${q.type==='select'
+        ? `<select class="form-select" id="fq-${q.id}"><option value="">Selecione...</option>${(q.options||[]).map(o=>`<option>${o}</option>`).join('')}</select>`
+        : q.type==='boolean'
+        ? `<div style="display:flex;gap:12px"><label class="form-check"><input type="radio" name="fq-${q.id}" value="Sim" id="fq-${q.id}-s"><label for="fq-${q.id}-s">Sim</label></label><label class="form-check"><input type="radio" name="fq-${q.id}" value="Não"><label>Não</label></label></div>`
+        : `<input type="${q.type==='number'?'number':'text'}" class="form-control" id="fq-${q.id}" placeholder="${q.label}">`
+      }
+    </div>
+  `).join('');
+}
+
+function closeFormFill() {
+  document.getElementById('form-fill-area').style.display = 'none';
+  selectedChecklist = null;
+}
+
+function submitForm() {
+  if (!selectedChecklist) return;
+  const resp = document.getElementById('form-responsavel').value.trim();
+  const setor = document.getElementById('form-setor').value.trim();
+  if (!resp) { showToast('Informe o responsável', 'warning'); return; }
+
+  const answers = {};
+  let hasAlert = false;
+  selectedChecklist.questions.forEach(q => {
+    let val = '';
+    if (q.type === 'boolean') {
+      const radio = document.querySelector(`input[name="fq-${q.id}"]:checked`);
+      val = radio?.value || '';
+    } else {
+      val = document.getElementById('fq-'+q.id)?.value || '';
+    }
+    if (q.required && !val) { showToast(`Campo obrigatório: ${q.label}`, 'warning'); hasAlert = true; }
+    // Check for problem values
+    const badValues = ['Crítico','Sem Antivírus','Sem Conexão','Falhou','Superaquecido','Necessita Troca','Falha','Falha Total'];
+    if (badValues.includes(val)) {
+      hasAlert = true;
+      // Auto-register problem
+      const probs = getData('problems');
+      probs.push({
+        id: 'P'+Date.now(), data: new Date().toLocaleString('pt-BR'),
+        origem: selectedChecklist.nome, setor: setor||'Não informado',
+        desc: `${q.label}: ${val}`, prioridade: 'Alta', status: 'Aberto'
+      });
+      setData('problems', probs);
+    }
+    answers[q.label] = val;
+  });
+  if (Object.keys(answers).some(k => !answers[k] && selectedChecklist.questions.find(q=>q.label===k)?.required)) return;
+
+  const response = {
+    id: 'R'+Date.now(), checklist: selectedChecklist.nome,
+    responsavel: resp, setor: setor||'Não informado',
+    dataHora: new Date().toLocaleString('pt-BR'),
+    answers, obs: document.getElementById('form-obs').value,
+    status: hasAlert ? 'alert' : 'ok', type: 'digital'
+  };
+  const responses = getData('responses');
+  responses.push(response);
+  setData('responses', responses);
+
+  // Document record
+  const docs = getData('documents');
+  docs.push({ id: response.id, nome: selectedChecklist.nome, tipo: 'digital', data: response.dataHora, responsavel: resp, setor: setor, ref: response.id });
+  setData('documents', docs);
+
+  // Email notification
+  const resumo = Object.entries(answers).map(([k,v])=>`${k}: ${v}`).join(' | ');
+  sendEmailNotification(`Checklist Finalizado: ${selectedChecklist.nome}`, {
+    checklist: selectedChecklist.nome, responsavel: resp, setor,
+    dataHora: response.dataHora, resumo, status: hasAlert?'COM ALERTAS':'OK'
+  });
+
+  addAuditLog(currentUser.nome, 'Preencher Formulário', selectedChecklist.nome, 'formularios');
+  updateBadges();
+  closeFormFill();
+  loadHistoryTable();
+  showToast(hasAlert ? '⚠️ Checklist salvo com alertas! Problemas registrados.' : '✅ Checklist finalizado com sucesso!', hasAlert?'warning':'success');
+}
+
+function loadHistoryTable() {
+  const responses = getData('responses');
+  const tbody = document.getElementById('history-tbody');
+  if (!responses.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#adb5bd;padding:20px">Nenhuma resposta ainda</td></tr>';
+    return;
+  }
+  tbody.innerHTML = responses.slice().reverse().map(r => `
+    <tr>
+      <td style="font-size:12px">${r.dataHora}</td>
+      <td>${r.checklist}</td>
+      <td>${r.responsavel}</td>
+      <td>${r.setor}</td>
+      <td><span class="badge ${r.status==='ok'?'badge-success':'badge-warning'}">${r.status==='ok'?'OK':'Alerta'}</span></td>
+      <td>
+        <button class="btn btn-sm btn-outline" onclick="viewResponse('${r.id}')"><i class="fas fa-eye"></i></button>
+        ${currentUser?.perfil==='Administrador'?`<button class="btn btn-sm btn-danger" onclick="deleteResponse('${r.id}')"><i class="fas fa-trash"></i></button>`:''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function viewResponse(id) {
+  const r = getData('responses').find(x => x.id === id);
+  if (!r) return;
+  const content = `
+    <div class="grid-2" style="margin-bottom:16px">
+      <div><strong>Checklist:</strong> ${r.checklist}</div>
+      <div><strong>Responsável:</strong> ${r.responsavel}</div>
+      <div><strong>Setor:</strong> ${r.setor}</div>
+      <div><strong>Data/Hora:</strong> ${r.dataHora}</div>
+    </div>
+    <table class="table">
+      <thead><tr><th>Campo</th><th>Resposta</th><th>Status</th></tr></thead>
+      <tbody>
+        ${Object.entries(r.answers||{}).map(([k,v]) => {
+          const bad = ['Crítico','Sem Antivírus','Sem Conexão','Falhou','Superaquecido','Necessita Troca','Falha','Falha Total'].includes(v);
+          return `<tr><td>${k}</td><td>${v||'—'}</td><td>${bad?'<span class="badge badge-danger">⚠ Alerta</span>':'<span class="badge badge-success">✓ OK</span>'}</td></tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    ${r.obs?`<div class="alert alert-info"><i class="fas fa-comment"></i> ${r.obs}</div>`:''}
+  `;
+  document.getElementById('modal-response-content').innerHTML = content;
+  openModal('modal-view-response');
+}
+
+function deleteResponse(id) {
+  if (!confirm('Excluir esta resposta?')) return;
+  setData('responses', getData('responses').filter(r => r.id !== id));
+  setData('documents', getData('documents').filter(d => d.ref !== id));
+  loadHistoryTable();
+  showToast('Resposta excluída', 'warning');
+  addAuditLog(currentUser.nome, 'Excluir Resposta', 'ID: '+id, 'formularios');
+}
+
+function filterHistory() {
+  const q = document.getElementById('hist-search').value.toLowerCase();
+  document.querySelectorAll('#history-tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function exportHistory() {
+  const responses = getData('responses');
+  let csv = 'Data,Checklist,Responsavel,Setor,Status\n';
+  responses.forEach(r => {
+    csv += `"${r.dataHora}","${r.checklist}","${r.responsavel}","${r.setor}","${r.status}"\n`;
+  });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'historico_checklists.csv';
+  a.click();
+}
+
+// ============================================================
+// CHECKLIST ESCANEADO
+// ============================================================
+let uploadedFileB64 = null;
+let uploadedFileType = null;
+
+function loadScanned() { renderScannedList(); }
+
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]); });
+
+function handleFileUpload(e) { if(e.target.files[0]) processFile(e.target.files[0]); }
+
+function processFile(file) {
+  if (file.size > 5*1024*1024) { showToast('Arquivo muito grande (máx. 5MB)', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    uploadedFileB64 = e.target.result; // base64 string
+    uploadedFileType = file.type;
+    document.getElementById('file-preview').style.display = '';
+    document.getElementById('file-name').textContent = file.name + ` (${(file.size/1024).toFixed(0)} KB)`;
+    showToast('Arquivo carregado!', 'success');
+  };
+  reader.readAsDataURL(file);
+}
+
+function submitScan() {
+  if (!uploadedFileB64) { showToast('Selecione um arquivo', 'warning'); return; }
+  const tipo = document.getElementById('scan-tipo').value;
+  const resp = document.getElementById('scan-resp').value.trim();
+  const data = document.getElementById('scan-data').value;
+  const setor = document.getElementById('scan-setor').value.trim();
+  if (!resp || !data) { showToast('Preencha responsável e data', 'warning'); return; }
+
+  const scan = {
+    id: 'SC'+Date.now(), tipo, responsavel: resp,
+    data: new Date(data).toLocaleDateString('pt-BR'),
+    setor, obs: document.getElementById('scan-obs').value,
+    fileB64: uploadedFileB64, fileType: uploadedFileType,
+    ts: new Date().toLocaleString('pt-BR')
+  };
+  const scanned = getData('scanned');
+  scanned.push(scan);
+  setData('scanned', scanned);
+
+  // Document record
+  const docs = getData('documents');
+  docs.push({ id: scan.id, nome: tipo, tipo: 'escaneado', data: scan.ts, responsavel: resp, setor, ref: scan.id, fileB64: uploadedFileB64, fileType: uploadedFileType });
+  setData('documents', docs);
+
+  sendEmailNotification(`Checklist Escaneado: ${tipo}`, {
+    checklist: tipo, responsavel: resp, setor, dataHora: scan.ts,
+    resumo: 'Documento digitalizado anexado', status: 'Escaneado'
+  });
+
+  addAuditLog(currentUser.nome, 'Upload Escaneado', tipo, 'checklist-escaneado');
+  uploadedFileB64 = null;
+  uploadedFileType = null;
+  document.getElementById('file-preview').style.display = 'none';
+  document.getElementById('file-input').value = '';
+  document.getElementById('scan-resp').value = '';
+  document.getElementById('scan-data').value = '';
+  document.getElementById('scan-setor').value = '';
+  document.getElementById('scan-obs').value = '';
+  renderScannedList();
+  updateBadges();
+  showToast('Documento escaneado salvo!', 'success');
+}
+
+function renderScannedList() {
+  const scanned = getData('scanned');
+  const el = document.getElementById('scanned-list');
+  if (!scanned.length) {
+    el.innerHTML = '<div style="text-align:center;padding:30px;color:#adb5bd"><i class="fas fa-file-image" style="font-size:32px;margin-bottom:8px;display:block"></i>Nenhum documento escaneado ainda</div>';
+    return;
+  }
+  el.innerHTML = scanned.slice().reverse().map(s => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #f1f3f5">
+      <i class="fas fa-file-image" style="color:#0d6efd;font-size:20px"></i>
+      <div style="flex:1">
+        <div style="font-weight:500;font-size:13px">${s.tipo}</div>
+        <div style="font-size:11px;color:#888">${s.responsavel} — ${s.data} — ${s.setor||'N/A'}</div>
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="viewDocument('${s.id}','scanned')"><i class="fas fa-eye"></i> Ver</button>
+      ${currentUser?.perfil==='Administrador'?`<button class="btn btn-sm btn-danger" onclick="deleteScan('${s.id}')"><i class="fas fa-trash"></i></button>`:''}
+    </div>
+  `).join('');
+}
+
+function deleteScan(id) {
+  if (!confirm('Excluir este documento?')) return;
+  setData('scanned', getData('scanned').filter(s => s.id !== id));
+  setData('documents', getData('documents').filter(d => d.ref !== id));
+  renderScannedList();
+  showToast('Documento excluído', 'warning');
+}
+
+// ============================================================
+// TI REMOTA (OFFLINE)
+// ============================================================
+let isOfflineMode = false;
+
+function loadOffline() {
+  const list = getData('checklists');
+  const sel = document.getElementById('offline-checklist-select');
+  sel.innerHTML = list.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+  if (list.length) loadOfflineForm();
+  renderOfflineQueue();
+}
+
+function loadOfflineForm() {
+  const id = document.getElementById('offline-checklist-select').value;
+  const cl = getData('checklists').find(c => c.id === id);
+  if (!cl) return;
+  const area = document.getElementById('offline-form-area');
+  area.innerHTML = `
+    <div class="form-group"><label class="form-label">Responsável *</label><input type="text" class="form-control" id="off-resp" value="${currentUser?.nome||''}"></div>
+    <div class="form-group"><label class="form-label">Setor</label><input type="text" class="form-control" id="off-setor"></div>
+    ${cl.questions.map(q=>`
+      <div class="form-group">
+        <label class="form-label">${q.label}${q.required?' <span style="color:red">*</span>':''}</label>
+        ${q.type==='select'
+          ? `<select class="form-select" id="ofq-${q.id}"><option value="">Selecione...</option>${(q.options||[]).map(o=>`<option>${o}</option>`).join('')}</select>`
+          : q.type==='boolean'
+          ? `<div style="display:flex;gap:12px"><label class="form-check"><input type="radio" name="ofq-${q.id}" value="Sim"> Sim</label><label class="form-check"><input type="radio" name="ofq-${q.id}" value="Não"> Não</label></div>`
+          : `<input type="${q.type==='number'?'number':'text'}" class="form-control" id="ofq-${q.id}">`
+        }
+      </div>
+    `).join('')}
+    <div class="form-group"><label class="form-label">Observações</label><textarea class="form-control" id="off-obs" rows="2"></textarea></div>
+  `;
+}
+
+function clearOfflineForm() {
+  document.getElementById('offline-form-area').querySelectorAll('input,select,textarea').forEach(el => { if(el.type!=='radio') el.value=''; });
+}
+
+function saveOfflineChecklist() {
+  const id = document.getElementById('offline-checklist-select').value;
+  const cl = getData('checklists').find(c => c.id === id);
+  if (!cl) return;
+  const resp = document.getElementById('off-resp')?.value?.trim();
+  if (!resp) { showToast('Informe o responsável', 'warning'); return; }
+  const answers = {};
+  cl.questions.forEach(q => {
+    let val = '';
+    if (q.type === 'boolean') {
+      const r = document.querySelector(`input[name="ofq-${q.id}"]:checked`);
+      val = r?.value || '';
+    } else { val = document.getElementById('ofq-'+q.id)?.value || ''; }
+    answers[q.label] = val;
+  });
+  const item = {
+    id: 'OFF'+Date.now(), checklist: cl.nome, checklistId: cl.id,
+    responsavel: resp, setor: document.getElementById('off-setor')?.value||'',
+    answers, obs: document.getElementById('off-obs')?.value||'',
+    savedAt: new Date().toLocaleString('pt-BR'), synced: false
+  };
+  const queue = getData('offline_queue');
+  queue.push(item);
+  setData('offline_queue', queue);
+  clearOfflineForm();
+  renderOfflineQueue();
+  updateBadges();
+  showToast('Checklist salvo na fila offline!', 'warning');
+  addAuditLog(currentUser.nome, 'Salvar Offline', cl.nome, 'ti-remota');
+}
+
+function renderOfflineQueue() {
+  const queue = getData('offline_queue');
+  document.getElementById('queue-badge-count').textContent = `${queue.length} aguardando`;
+  const el = document.getElementById('offline-queue-list');
+  if (!queue.length) {
+    el.innerHTML = '<div style="text-align:center;padding:20px;color:#adb5bd"><i class="fas fa-check-circle" style="font-size:28px;color:#198754;margin-bottom:8px;display:block"></i>Fila vazia — tudo sincronizado!</div>';
+    return;
+  }
+  el.innerHTML = queue.map(item => `
+    <div style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #ffe69c;border-radius:6px;margin-bottom:6px;background:#fffdf0">
+      <i class="fas fa-clock" style="color:#e37400"></i>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500">${item.checklist}</div>
+        <div style="font-size:11px;color:#888">${item.responsavel} — ${item.savedAt}</div>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="removeFromQueue('${item.id}')"><i class="fas fa-trash"></i></button>
+    </div>
+  `).join('');
+}
+
+function removeFromQueue(id) {
+  setData('offline_queue', getData('offline_queue').filter(i => i.id !== id));
+  renderOfflineQueue();
+  updateBadges();
+}
+
+async function syncQueue() {
+  const queue = getData('offline_queue');
+  if (!queue.length) { showToast('Nada para sincronizar!', 'info'); return; }
+  const btn = document.getElementById('sync-btn');
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando...';
+  btn.disabled = true;
+
+  await new Promise(r => setTimeout(r, 1500)); // simulate network
+
+  const responses = getData('responses');
+  const docs = getData('documents');
+  let alertCount = 0;
+
+  queue.forEach(item => {
+    const hasAlert = Object.values(item.answers||{}).some(v =>
+      ['Crítico','Sem Antivírus','Sem Conexão','Falhou','Superaquecido','Necessita Troca','Falha','Falha Total'].includes(v)
+    );
+    if (hasAlert) alertCount++;
+    const r = { id: item.id, checklist: item.checklist, responsavel: item.responsavel, setor: item.setor, dataHora: new Date().toLocaleString('pt-BR'), answers: item.answers, obs: item.obs, status: hasAlert?'alert':'ok', type:'offline' };
+    responses.push(r);
+    docs.push({ id: item.id, nome: item.checklist, tipo:'offline', data: r.dataHora, responsavel: item.responsavel, setor: item.setor, ref: item.id });
+  });
+  setData('responses', responses);
+  setData('documents', docs);
+
+  // Batch email
+  const resumo = queue.map(i => `${i.checklist} (${i.responsavel})`).join(', ');
+  sendEmailNotification(`Sincronização em Lote — ${queue.length} Checklists`, {
+    checklist: 'Lote de Sincronização',
+    responsavel: currentUser.nome,
+    setor: 'TI Remota',
+    dataHora: new Date().toLocaleString('pt-BR'),
+    resumo: `${queue.length} checklists sincronizados: ${resumo}`,
+    status: alertCount > 0 ? `${alertCount} COM ALERTAS` : 'TODOS OK'
+  });
+
+  setData('offline_queue', []);
+  addAuditLog(currentUser.nome, 'Sincronizar Offline', `${queue.length} checklists`, 'ti-remota');
+  updateBadges();
+  renderOfflineQueue();
+  btn.innerHTML = '<i class="fas fa-sync"></i> Sincronizar com o Servidor';
+  btn.disabled = false;
+  showToast(`✅ ${queue.length} checklist(s) sincronizado(s) com sucesso!`, 'success', 5000);
+}
+
+function simulateOffline() {
+  isOfflineMode = !isOfflineMode;
+  const btn = document.getElementById('toggle-offline-btn');
+  const status = document.getElementById('connection-status');
+  const globalStatus = document.getElementById('online-status');
+  if (isOfflineMode) {
+    status.className = 'offline-indicator offline';
+    status.innerHTML = '<span class="pulse red"></span>Offline (Simulado)';
+    globalStatus.className = 'offline-indicator offline';
+    globalStatus.innerHTML = '<span class="pulse red"></span>Offline';
+    btn.textContent = ''; btn.innerHTML = '<i class="fas fa-power-off"></i> Retomar Online';
+    showToast('Modo offline ativado — seus dados estão seguros', 'warning');
+  } else {
+    status.className = 'offline-indicator online';
+    status.innerHTML = '<span class="pulse green"></span>Conectado';
+    globalStatus.className = 'offline-indicator online';
+    globalStatus.innerHTML = '<span class="pulse green"></span>Online';
+    btn.innerHTML = '<i class="fas fa-power-off"></i> Simular Offline';
+    showToast('Conexão restaurada!', 'success');
+  }
+}
+
+// ============================================================
+// PROBLEMS
+// ============================================================
+function loadProblems() { renderProblems(); }
+
+function renderProblems(filter='') {
+  let problems = getData('problems');
+  if (filter) problems = problems.filter(p => p.status === filter);
+  const tbody = document.getElementById('problems-tbody');
+  if (!problems.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#adb5bd;padding:20px">Nenhum problema registrado</td></tr>';
+    return;
+  }
+  tbody.innerHTML = problems.slice().reverse().map(p => `
+    <tr>
+      <td style="font-size:11px;color:#888">${p.id}</td>
+      <td style="font-size:12px">${p.data}</td>
+      <td><span class="badge badge-secondary">${p.origem||'Manual'}</span></td>
+      <td>${p.setor||'—'}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.desc}</td>
+      <td><span class="badge ${p.prioridade==='Crítica'?'badge-danger':p.prioridade==='Alta'?'badge-warning':'badge-secondary'}">${p.prioridade}</span></td>
+      <td>
+        <select class="form-select" style="width:140px;font-size:12px" onchange="updateProblemStatus('${p.id}',this.value)">
+          ${['Aberto','Em Andamento','Resolvido'].map(s=>`<option ${p.status===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        ${currentUser?.perfil==='Administrador'?`<button class="btn btn-sm btn-danger" onclick="deleteProblem('${p.id}')"><i class="fas fa-trash"></i></button>`:''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function filterProblems() { renderProblems(document.getElementById('prob-filter').value); }
+
+function addManualProblem() { openModal('modal-new-problem'); }
+
+function saveProblem() {
+  const desc = document.getElementById('prob-desc').value.trim();
+  if (!desc) { showToast('Informe a descrição', 'warning'); return; }
+  const probs = getData('problems');
+  probs.push({
+    id: 'P'+Date.now(), data: new Date().toLocaleString('pt-BR'),
+    origem: 'Manual', setor: document.getElementById('prob-setor').value,
+    desc, prioridade: document.getElementById('prob-prioridade').value, status: 'Aberto'
+  });
+  setData('problems', probs);
+  closeModal('modal-new-problem');
+  document.getElementById('prob-desc').value = '';
+  document.getElementById('prob-setor').value = '';
+  renderProblems();
+  updateBadges();
+  showToast('Problema registrado!', 'warning');
+  addAuditLog(currentUser.nome, 'Registrar Problema', desc.substring(0,50), 'problemas');
+}
+
+function updateProblemStatus(id, status) {
+  const probs = getData('problems');
+  const p = probs.find(x => x.id === id);
+  if (p) { p.status = status; setData('problems', probs); }
+  updateBadges();
+  addAuditLog(currentUser.nome, 'Atualizar Problema', `${id} → ${status}`, 'problemas');
+}
+
+function deleteProblem(id) {
+  if (!confirm('Excluir este problema?')) return;
+  setData('problems', getData('problems').filter(p => p.id !== id));
+  renderProblems();
+  updateBadges();
+  showToast('Problema excluído', 'warning');
+}
+
+// ============================================================
+// LEMBRETES
+// ============================================================
+function loadLembretes() { renderLembretes(); }
+
+function addLembrete() {
+  const titulo = document.getElementById('lem-titulo').value.trim();
+  if (!titulo) { showToast('Informe o título', 'warning'); return; }
+  const lembretes = getData('lembretes');
+  lembretes.push({
+    id: 'L'+Date.now(), titulo,
+    data: document.getElementById('lem-data').value,
+    prioridade: document.getElementById('lem-prioridade').value,
+    desc: document.getElementById('lem-desc').value,
+    done: false, criado: new Date().toLocaleString('pt-BR')
+  });
+  setData('lembretes', lembretes);
+  document.getElementById('lem-titulo').value = '';
+  document.getElementById('lem-desc').value = '';
+  renderLembretes();
+  updateBadges();
+  showToast('Lembrete salvo!', 'success');
+  addAuditLog(currentUser.nome, 'Criar Lembrete', titulo, 'lembretes');
+}
+
+function renderLembretes() {
+  const items = getData('lembretes').filter(l => !l.done);
+  const el = document.getElementById('lembretes-list');
+  if (!items.length) {
+    el.innerHTML = '<div style="text-align:center;padding:30px;color:#adb5bd"><i class="fas fa-bell-slash" style="font-size:32px;margin-bottom:8px;display:block"></i>Nenhum lembrete pendente</div>';
+    return;
+  }
+  el.innerHTML = items.map(l => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #f1f3f5">
+      <input type="checkbox" onchange="doneLembrete('${l.id}')" style="cursor:pointer">
+      <div style="flex:1">
+        <div style="font-weight:500;font-size:13px">${l.titulo}</div>
+        <div style="font-size:11px;color:#888">${l.data?new Date(l.data).toLocaleDateString('pt-BR'):''} — ${l.prioridade}</div>
+      </div>
+      <span class="badge ${l.prioridade==='Urgente'?'badge-danger':l.prioridade==='Alta'?'badge-warning':'badge-secondary'}">${l.prioridade}</span>
+      <button class="btn btn-sm btn-danger" onclick="deleteLembrete('${l.id}')"><i class="fas fa-trash"></i></button>
+    </div>
+  `).join('');
+}
+
+function doneLembrete(id) {
+  const items = getData('lembretes');
+  const l = items.find(x => x.id === id);
+  if (l) { l.done = true; setData('lembretes', items); }
+  renderLembretes(); updateBadges();
+}
+
+function deleteLembrete(id) {
+  setData('lembretes', getData('lembretes').filter(l => l.id !== id));
+  renderLembretes(); updateBadges();
+}
+
+// ============================================================
+// KANBAN
+// ============================================================
+let draggedCardId = null;
+
+function loadKanban() { renderKanban(); }
+
+function renderKanban() {
+  const cards = getData('kanban');
+  ['todo','doing','done'].forEach(col => {
+    const colCards = cards.filter(c => c.col === col);
+    document.getElementById('k-'+col).innerHTML = colCards.map(c => `
+      <div class="kanban-card" draggable="true" id="kc-${c.id}"
+           ondragstart="draggedCardId='${c.id}'"
+           ondragend="draggedCardId=null">
+        <div style="font-weight:600;font-size:13px;margin-bottom:4px">${c.titulo}</div>
+        ${c.desc?`<div style="font-size:12px;color:#666;margin-bottom:6px">${c.desc}</div>`:''}
+        <div class="card-meta">
+          ${c.resp?`<span><i class="fas fa-user"></i> ${c.resp}</span>`:''}
+          <span class="badge ${c.prioridade==='Urgente'?'badge-danger':c.prioridade==='Alta'?'badge-warning':'badge-secondary'}">${c.prioridade}</span>
+          ${currentUser?.perfil==='Administrador'?`<button class="btn btn-sm" style="padding:1px 6px;margin-left:auto;color:#dc3545" onclick="deleteKanban('${c.id}')"><i class="fas fa-trash"></i></button>`:''}
+        </div>
+      </div>
+    `).join('') || '<div style="text-align:center;padding:12px;color:#adb5bd;font-size:12px">Vazio</div>';
+    document.getElementById('k-'+col+'-count').textContent = colCards.length;
+  });
+}
+
+function dropCard(e, col) {
+  if (!draggedCardId) return;
+  const cards = getData('kanban');
+  const c = cards.find(x => x.id === draggedCardId);
+  if (c) { c.col = col; setData('kanban', cards); renderKanban(); }
+}
+
+function addKanbanCard() { openModal('modal-kanban'); }
+
+function saveKanbanCard() {
+  const titulo = document.getElementById('kan-titulo').value.trim();
+  if (!titulo) { showToast('Informe o título', 'warning'); return; }
+  const cards = getData('kanban');
+  cards.push({
+    id: 'K'+Date.now(), titulo,
+    desc: document.getElementById('kan-desc').value,
+    resp: document.getElementById('kan-resp').value,
+    prioridade: document.getElementById('kan-prioridade').value,
+    col: document.getElementById('kan-col').value
+  });
+  setData('kanban', cards);
+  closeModal('modal-kanban');
+  document.getElementById('kan-titulo').value = '';
+  document.getElementById('kan-desc').value = '';
+  renderKanban();
+  showToast('Tarefa criada!', 'success');
+  addAuditLog(currentUser.nome, 'Criar Tarefa', titulo, 'projetos');
+}
+
+function deleteKanban(id) {
+  setData('kanban', getData('kanban').filter(c => c.id !== id));
+  renderKanban();
+}
+
+// ============================================================
+// DOCUMENTS
+// ============================================================
+function loadDocuments() { filterDocs(); }
+
+function filterDocs() {
+  const filter = document.getElementById('doc-filter').value;
+  const search = document.getElementById('doc-search').value.toLowerCase();
+  let docs = getData('documents');
+  if (filter) docs = docs.filter(d => d.tipo === filter);
+  if (search) docs = docs.filter(d => (d.nome+d.responsavel+d.setor).toLowerCase().includes(search));
+
+  const grid = document.getElementById('docs-grid');
+  if (!docs.length) {
+    grid.innerHTML = '<div style="text-align:center;padding:30px;color:#adb5bd;grid-column:1/-1"><i class="fas fa-folder-open" style="font-size:40px;margin-bottom:8px;display:block"></i>Nenhum documento encontrado</div>';
+    return;
+  }
+  grid.innerHTML = docs.slice().reverse().map(d => `
+    <div style="border:1px solid #dee2e6;border-radius:8px;padding:12px;cursor:pointer;transition:all 0.2s"
+         onmouseover="this.style.borderColor='#0d6efd'" onmouseout="this.style.borderColor='#dee2e6'"
+         onclick="viewDocument('${d.id}','${d.tipo}')">
+      <div style="text-align:center;margin-bottom:8px">
+        <i class="${d.tipo==='escaneado'?'fas fa-file-image':d.tipo==='offline'?'fas fa-wifi':'fas fa-file-alt'}" 
+           style="font-size:36px;color:${d.tipo==='escaneado'?'#198754':d.tipo==='offline'?'#e37400':'#0d6efd'}"></i>
+      </div>
+      <div style="font-size:12px;font-weight:600;text-align:center;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.nome}</div>
+      <div style="font-size:10px;color:#888;text-align:center">${d.data}</div>
+      <div style="text-align:center;margin-top:6px">
+        <span class="badge ${d.tipo==='escaneado'?'badge-success':d.tipo==='offline'?'badge-warning':'badge-primary'}">${d.tipo}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function viewDocument(id, tipo) {
+  if (tipo === 'escaneado') {
+    const scanned = getData('scanned').find(s => s.id === id);
+    if (!scanned) return;
+    document.getElementById('doc-view-title').innerHTML = `<i class="fas fa-file-image"></i> ${scanned.tipo}`;
+    let content = `<div style="margin-bottom:12px;text-align:left;font-size:13px"><strong>Responsável:</strong> ${scanned.responsavel} | <strong>Data:</strong> ${scanned.data} | <strong>Setor:</strong> ${scanned.setor||'N/A'}</div>`;
+    if (scanned.fileType?.startsWith('image/')) {
+      content += `<img src="${scanned.fileB64}" style="max-width:100%;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15)">`;
+    } else if (scanned.fileType === 'application/pdf') {
+      content += `<iframe src="${scanned.fileB64}" style="width:100%;height:500px;border:none;border-radius:8px"></iframe>`;
+    }
+    document.getElementById('doc-view-content').innerHTML = content;
+    openModal('modal-doc-view');
+  } else {
+    const r = getData('responses').find(x => x.id === id);
+    if (r) { viewResponse(id); }
+  }
+}
+
+// ============================================================
+// USERS
+// ============================================================
+function loadUsers() { renderUsers(); }
+
+function renderUsers() {
+  const users = getData('users');
+  const tbody = document.getElementById('users-tbody');
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td>${u.nome}</td>
+      <td>${u.login}</td>
+      <td><span class="badge ${u.perfil==='Administrador'?'badge-danger':u.perfil==='Supervisor'?'badge-primary':'badge-secondary'}">${u.perfil}</span></td>
+      <td><span class="badge ${u.ativo!==false?'badge-success':'badge-danger'}">${u.ativo!==false?'Ativo':'Inativo'}</span></td>
+      <td>
+        <button class="btn btn-sm btn-outline" onclick="toggleUser(${u.id})">
+          <i class="fas fa-${u.ativo!==false?'ban':'check'}"></i> ${u.ativo!==false?'Desativar':'Ativar'}
+        </button>
+        ${u.id!==1?`<button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})"><i class="fas fa-trash"></i></button>`:''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function saveUser() {
+  const nome = document.getElementById('usr-nome').value.trim();
+  const login = document.getElementById('usr-login').value.trim();
+  const senha = document.getElementById('usr-senha').value;
+  if (!nome || !login || !senha) { showToast('Preencha todos os campos obrigatórios', 'warning'); return; }
+  const users = getData('users');
+  if (users.find(u => u.login === login)) { showToast('Login já existe', 'error'); return; }
+  users.push({
+    id: Date.now(), nome, login, senha,
+    perfil: document.getElementById('usr-perfil').value,
+    email: document.getElementById('usr-email').value,
+    ativo: true
+  });
+  setData('users', users);
+  ['usr-nome','usr-login','usr-senha','usr-email'].forEach(id => document.getElementById(id).value = '');
+  renderUsers();
+  showToast('Usuário criado!', 'success');
+  addAuditLog(currentUser.nome, 'Criar Usuário', nome, 'usuarios');
+}
+
+function toggleUser(id) {
+  if (id === 1) { showToast('Não é possível desativar o administrador master', 'error'); return; }
+  const users = getData('users');
+  const u = users.find(x => x.id === id);
+  if (u) { u.ativo = !u.ativo; setData('users', users); renderUsers(); }
+}
+
+function deleteUser(id) {
+  if (id === 1) return;
+  if (!confirm('Excluir este usuário?')) return;
+  setData('users', getData('users').filter(u => u.id !== id));
+  renderUsers();
+  showToast('Usuário excluído', 'warning');
+  addAuditLog(currentUser.nome, 'Excluir Usuário', 'ID: '+id, 'usuarios');
+}
+
+// ============================================================
+// PERMISSIONS
+// ============================================================
+const MODULE_LABELS = {
+  dashboard:'Meu Painel', estatisticas:'Estatísticas', planejamento:'Planejamento',
+  'criar-checklist':'Criar Checklists', formularios:'Formulários',
+  'checklist-escaneado':'Checklist Escaneado', 'ti-remota':'TI Remota (Offline)',
+  problemas:'Problemas', lembretes:'Lembretes', projetos:'Projetos (Kanban)', documentos:'Documentos'
+};
+
+function loadPermissions() {
+  const perms = getData('permissions', {});
+  const tbody = document.getElementById('perm-tbody');
+  tbody.innerHTML = Object.keys(MODULE_LABELS).map(mod => `
+    <tr>
+      <td style="font-weight:500">${MODULE_LABELS[mod]}</td>
+      <td><input type="checkbox" id="perm-tec-${mod}" ${perms[mod]?.tecnico!==false?'checked':''}></td>
+      <td><input type="checkbox" id="perm-sup-${mod}" ${perms[mod]?.supervisor!==false?'checked':''}></td>
+      <td><span style="color:#adb5bd;font-size:12px">✓ Sempre</span></td>
+    </tr>
+  `).join('');
+}
+
+function savePermissions() {
+  const perms = {};
+  Object.keys(MODULE_LABELS).forEach(mod => {
+    perms[mod] = {
+      tecnico: document.getElementById('perm-tec-'+mod)?.checked ?? true,
+      supervisor: document.getElementById('perm-sup-'+mod)?.checked ?? true
+    };
+  });
+  setData('permissions', perms);
+  applyPermissions();
+  showToast('Permissões salvas!', 'success');
+  addAuditLog(currentUser.nome, 'Salvar Permissões', 'Matriz atualizada', 'permissoes');
+}
+
+// ============================================================
+// AUDIT
+// ============================================================
+function loadAudit() { renderAudit(); }
+
+function renderAudit(filter='') {
+  let audit = getData('audit');
+  if (filter) audit = audit.filter(a => (a.user+a.action+a.module+a.details).toLowerCase().includes(filter.toLowerCase()));
+  const tbody = document.getElementById('audit-tbody');
+  if (!audit.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#adb5bd;padding:20px">Nenhum registro de auditoria</td></tr>';
+    return;
+  }
+  tbody.innerHTML = audit.map(a => `
+    <tr>
+      <td style="font-size:11px;white-space:nowrap">${a.ts}</td>
+      <td>${a.user}</td>
+      <td><span class="badge ${a.perfil==='Administrador'?'badge-danger':a.perfil==='Supervisor'?'badge-primary':'badge-secondary'}">${a.perfil}</span></td>
+      <td>${a.action}</td>
+      <td><span class="badge badge-info">${a.module}</span></td>
+      <td style="font-size:12px;color:#666">${a.details}</td>
+    </tr>
+  `).join('');
+}
+
+function filterAudit() { renderAudit(document.getElementById('audit-search').value); }
+
+function clearAudit() {
+  if (!confirm('Limpar todo o log de auditoria?')) return;
+  setData('audit', []);
+  renderAudit();
+  showToast('Log limpo', 'warning');
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+initDefaultData();
+updateBadges();
+
+// Set default scan date
+document.getElementById('scan-data').value = new Date().toISOString().split('T')[0];
+
+</script>
+</body>
+</html>
